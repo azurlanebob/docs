@@ -30,10 +30,10 @@ This file contains the workspace-scoped rules and system architecture for the pr
 ## 2. 標準自動化工作流程 (4 階段)
 
 ### 階段一：需求解析與雙向溝通 (PM Phase)
-1. **觸發：** 使用者在 Linear 建立 Ticket。Linear 發送 Webhook 至 Go Orchestrator。
-2. **非同步處理：** Go 接收後立即回傳 HTTP 200，並啟動 Goroutine。
-3. **AI 審查：** Go 呼叫 Gemini API 審查 Ticket 內容是否包含足夠的技術細節（API 參數、DB 關聯）。
-4. **回饋：** 若資訊不足，Go 透過 API 在 Linear 留言詢問（Slack 同步推播）；若充足，狀態改為 `Ready for Dev`。
+1. **觸發：** 使用者在 Linear 建立 Ticket 或回覆留言。Linear 發送 Webhook (`Issue` / `Comment`) 至 Go Orchestrator。
+2. **非同步路由（零免費 LLM 消耗）：** Go 接收後於 `<1s` 回覆 HTTP 200，驗證簽章與防自回迴圈後，推入 Redis Sentinel 佇列（`PM_REVIEW_MODE=queue`，將免費模型額度 100% 保留給 `go-chat` 聊天室）。
+3. **Antigravity 規格審查與討論：** Antigravity 自動排程領單，**強制先讀取 `.agents/skills/storing-game-rules/SKILL.md` 遊戲規則聖經與真實專案程式碼**，與使用者在 Linear 多輪討論；若新需求與既定規則衝突須主動提出確認，定案規則須同步更新回 `storing-game-rules/SKILL.md`。
+4. **回饋：** 規格定案後提示推進至 `In Progress` 進入自動開發。
 
 ### 階段二：AI 自動開發 (Development Phase)
 1. **觸發：** Linear 狀態變更為 `In Progress`。
@@ -107,3 +107,13 @@ This file contains the workspace-scoped rules and system architecture for the pr
 ## 3. 監控與日誌守則 (New Relic)
 * **Log 格式化：** 所有服務輸出的 Log 必須是結構化的 JSON 格式，以利 New Relic 攝取與分析。
 * **APM 追蹤：** 核心 HTTP Handler 與 Database 查詢，必須整合 New Relic APM Agent 進行 Tracing 埋點。
+
+## 4. Storing 遊戲世界觀與核心規則守則 (Mandatory)
+* **唯一權威規則來源：** 所有與 **Storing** 遊戲功能相關的新需求討論、Linear 規格審查與程式碼實作，**開始前必須先讀取 `.agents/skills/storing-game-rules/SKILL.md`**。
+* **不可違背的核心不變量（除非經明確討論修訂）：**
+  1. **身份卡全面鎖死、純故事驅動、只增不刪**：玩家不可自行輸入／編輯／刪除身份卡（含角色名稱），建立角色僅能選擇白名單第一眼外觀範本；所有異動由故事更新並記錄星歷時間，模糊或矛盾項目加上「懷疑（`suspected`）」灰階標記。
+  2. **NPC 獨立認知網＋外觀隔離**：NPC 第一眼僅見公開外觀；隱藏能力須經親口告知／他人轉述／目擊才寫入 `(npc_id, target_character_id)` 認知表，同情報允許多筆星歷日期與來源，改卡不洗掉舊認知。
+  3. **統一遊戲星歷時間**：每年 12 月 × 每月 30 天、24 小時制、三季制；多王國年歷以相對星歷偏移值換算；所有紀錄與顯示一律用星歷。
+  4. **11 語系與英語基準存儲**：支援 `en`、`zh-CN`、`zh-TW`、`ja`、`ko`、`es`、`pt-BR`、`fr`、`de`、`ru`、`id`（預設 `en`），存原文＋英文，翻譯快取持久化並支援切換原文。
+  5. **免費 LLM 專留聊天室**：Groq / GPTProto / OpenRouter 備援鏈專供 `go-chat`，Linear 討論與開發由 Antigravity 處理。
+* **規則同步義務：** 若討論新需求時發現與既有規則衝突，**必須先提出討論**；凡討論定案的新增或變更規則，**必須同步更新 `.agents/skills/storing-game-rules/SKILL.md` 並推送至 `azurlanebob/docs`**。

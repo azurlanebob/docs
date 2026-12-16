@@ -9,16 +9,22 @@ This skill provides configuration standards for routing traffic through Cloudfla
 
 ---
 
-## 1. Domain & Subdomain Layout
+## 1. Domain & Subdomain Layout (Single-Level Subdomains Only for Free SSL)
 
-| Subdomain | Target Service | Local Port / Destination | Purpose |
+> **Important**: Cloudflare Universal SSL only covers single-level subdomains (`*.azurlane.uk`). Always use hyphenated `*-uat.azurlane.uk` for UAT instead of multi-level `*.uat.azurlane.uk`.
+
+| Subdomain | Environment | K8s Internal Service URL / Destination | Purpose |
 | :--- | :--- | :--- | :--- |
-| `https://app.azurlane.uk` | Vue Frontend | `http://localhost:3000` / Cloudflare Pages | Web App SPA UI |
-| `https://docs.azurlane.uk` | Docs & OpenAPI Portal | Cloudflare Pages (`azurlanebob/docs`) | Architecture, ADRs, Interactive API Docs |
-| `https://api.azurlane.uk` | Go/PHP API Gateway | `http://localhost:8080` (or K8s Service) | Backend REST / GraphQL APIs |
-| `wss://ws.azurlane.uk` | Go WebSocket Gateway | `http://localhost:8083` (or K8s Service) | Realtime Chat WebSocket Connections |
-| `https://webhook.azurlane.uk` | Go AI Orchestrator | `http://localhost:8081` | Linear / GitHub Webhook Receiver |
-| `https://argocd.azurlane.uk` | ArgoCD Server | `https://localhost:8082` | GitOps CD Dashboard (Cloudflare Access Protected) |
+| `https://app.azurlane.uk` | Prod | Cloudflare Pages (`azurlanebob/vue-web` `main`) | Production Vue SPA UI |
+| `https://app-uat.azurlane.uk` | UAT | Cloudflare Pages (`azurlanebob/vue-web` preview) | UAT Vue SPA UI |
+| `https://docs.azurlane.uk` | Shared | Cloudflare Pages (`azurlanebob/docs`) | Architecture, ADRs, OpenAPI Docs |
+| `https://api.azurlane.uk` | Prod | `http://laravel-api.azurlane-prod.svc.cluster.local:8080` | Production Core Business API |
+| `https://api-uat.azurlane.uk` | UAT | `http://laravel-api.azurlane-uat.svc.cluster.local:8080` | UAT Core Business API |
+| `wss://ws.azurlane.uk` | Prod | `http://go-chat.azurlane-prod.svc.cluster.local:8083` | Production Realtime Chat WS |
+| `wss://ws-uat.azurlane.uk` | UAT | `http://go-chat.azurlane-uat.svc.cluster.local:8083` | UAT Realtime Chat WS |
+| `https://webhook.azurlane.uk` | Prod | `http://go-orchestrator.azurlane-prod.svc.cluster.local:8081` | Production Linear/GitHub Webhook |
+| `https://webhook-uat.azurlane.uk` | UAT | `http://go-orchestrator.azurlane-uat.svc.cluster.local:8081` | UAT Webhook Receiver |
+| `https://argocd.azurlane.uk` | Platform | `https://argocd-server.argocd.svc.cluster.local:443` (`noTLSVerify: true`) | ArgoCD UI (Cloudflare Access Protected) |
 
 ---
 

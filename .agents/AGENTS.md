@@ -80,13 +80,24 @@ This file contains the workspace-scoped rules and system architecture for the pr
   - `azurlanebob/manifests`：純 K8s YAML 部署配置倉庫（ArgoCD 唯一監控來源，與應用程式碼完全分離）。
 * **配置外置與機密安全 (Infisical)：** AI 的 System Prompts、API Keys（Gemini, Linear, GitHub, Slack）、Cloudflare R2 憑證、New Relic License Key 等變動配置與機密，嚴禁 Hardcode 於原始碼中。必須透過 **Infisical** 集中管理，並以環境變數 (ENV) 注入。
 * **檔案儲存標準 (Cloudflare R2)：** 所有檔案上傳與物件儲存模組必須依循 S3 API 標準介面進行封裝，直接透過 S3 Client 與 Cloudflare R2 串接，不依賴本地容器檔案系統。
-* **網域與前後端路由規範 (azurlane.uk)：** 專案統一使用 `azurlane.uk` 及其子網域進行路由導流：
-  - 前端應用 (Vue SPA / Cloudflare Pages)：`https://app.azurlane.uk` 或 `https://azurlane.uk`
-  - 架構與 API 文件站 (Cloudflare Pages)：`https://docs.azurlane.uk`
-  - 後端 API (Go / PHP)：`https://api.azurlane.uk`
-  - 即時通訊 WebSocket (Go Chat Gateway)：`wss://ws.azurlane.uk` (或 `wss://api.azurlane.uk/ws`)
-  - Webhook 接收點 (Linear / GitHub)：`https://webhook.azurlane.uk` (或 `https://api.azurlane.uk/webhook`)
-  - 管理介面 (ArgoCD / Monitoring)：`https://argocd.azurlane.uk`
+* **網域與前後端路由規範 (azurlane.uk — 嚴守單層子網域以享有 Cloudflare 免費 SSL)：**
+  - **禁止多層子網域**（如 `api.uat.azurlane.uk` 需付費 ACM）；UAT 環境一律使用連字號 `-uat` 單層子網域。
+  - **Production (`azurlane-prod`)**：
+    - 前端應用 (Vue SPA / Cloudflare Pages)：`https://app.azurlane.uk` 或 `https://azurlane.uk`
+    - 後端 API (Go / Laravel Swoole)：`https://api.azurlane.uk`
+    - 即時通訊 WebSocket (Go Chat Gateway)：`wss://ws.azurlane.uk`
+    - Webhook 接收點 (Linear / GitHub)：`https://webhook.azurlane.uk`
+  - **UAT 預發環境 (`azurlane-uat`，CI 自動部署)**：
+    - 前端預覽：`https://app-uat.azurlane.uk`
+    - 後端 API：`https://api-uat.azurlane.uk`
+    - 即時通訊 WebSocket：`wss://ws-uat.azurlane.uk`
+    - Webhook 測試接收點：`https://webhook-uat.azurlane.uk`
+  - **共用文件與管理介面**：
+    - 架構與 API 文件站 (Cloudflare Pages)：`https://docs.azurlane.uk`
+    - ArgoCD GitOps 儀表板 (建議啟用 Cloudflare Access)：`https://argocd.azurlane.uk`
+* **環境晉升規範 (UAT ➔ Production)：**
+  - Merge 至 `main` 僅由 CI 自動更新 `azurlanebob/manifests` 的 `apps/overlays/uat/`；**禁止 CI 直接異動 Production**。
+  - 正式上線必須在 UAT 驗收完成後，透過人工審查 PR 將同一個已驗證的 Commit Hash Image Tag 晉升至 `apps/overlays/prod/`。
 * **即時通訊與聊天資料存取規範：**
   - **跨節點廣播與熱快取：** WebSocket 服務必須為無狀態水平擴充設計，跨 Pod 廣播透過 Redis Sentinel Pub/Sub；各房間最新訊息優先讀取 Redis 熱快取。
   - **歷史訊息查詢：** 嚴禁使用 `OFFSET` 深分頁，必須以 `(room_id, message_id)` 搭配 Snowflake ID / ULID 進行游標分頁 (Cursor Pagination) 查詢 TiDB。

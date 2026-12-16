@@ -96,17 +96,44 @@ paths:
 
 components:
   schemas:
+    SceneSnapshot:
+      type: object
+      description: Dynamic scene context captured when a message or narration was generated
+      properties:
+        location:
+          type: string
+          example: 港邊酒館
+        weather:
+          type: string
+          example: 微風轉涼
+        time_of_day:
+          type: string
+          example: 黃昏
+        atmosphere:
+          type: string
+          example: 溫暖但帶著一絲神秘
+
     Message:
       type: object
-      required: [id, room_id, sender_id, content, created_at]
+      required: [id, room_id, sender_type, sender_id, content, created_at]
       properties:
         id:
           type: string
           description: Lexicographically sortable Snowflake ID or ULID
         room_id:
           type: string
+        sender_type:
+          type: string
+          enum: [user, npc, narrator]
+          description: Distinguishes player messages, multi-NPC dialogue, and scene narration
         sender_id:
           type: string
+          description: User ID, NPC ID, or "narrator"
+        sender_name:
+          type:
+            - string
+            - "null"
+          description: Display name of the speaker (e.g., NPC character name or "旁白")
         content:
           type: string
         attachment_url:
@@ -115,6 +142,10 @@ components:
             - "null"
           format: uri
           description: Cloudflare R2 object URL (if present)
+        scene_snapshot:
+          oneOf:
+            - $ref: "#/components/schemas/SceneSnapshot"
+            - type: "null"
         created_at:
           type: string
           format: date-time

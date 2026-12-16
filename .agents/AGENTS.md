@@ -7,10 +7,10 @@ This file contains the workspace-scoped rules and system architecture for the pr
 # 系統架構：AI-Native GitOps Workflow
 
 ## 1. 系統定位與核心技術棧
-本專案為一個「AI 驅動的自動化 CI/CD 中介協調器 (AI Orchestrator)」，負責串接專案管理、AI 程式碼生成、版本控制與 Kubernetes 部署。
+本專案為一套結合「**AI-Native GitOps 自動化研發協調平台**」與「**多 NPC 動態世界角色扮演聊天室**（支援多 NPC 輪流接話、地點/天氣/氛圍動態變化與場景旁白描述）」的雲原生微服務系統：
 * **核心協調服務 (Orchestrator)：** Go (Golang) + net/http + Goroutines + Air (本地熱重載，非同步處理 Webhook 與 AI 協調)
-* **業務後端服務 (Core Business API)：** Laravel + Swoole (Octane)（負責會員、權限、群組、R2 簽名與核心商業邏輯）
-* **即時通訊與聊天室 (Realtime Chat)：** Go WebSocket Gateway + Redis Sentinel (跨節點 Pub/Sub 與最新訊息熱快取) + TiDB (Snowflake/ULID 游標分頁主庫)
+* **業務後端服務 (Core Business API)：** Laravel + Swoole (Octane)（負責會員、權限、NPC 人設工坊、房間/場景/天氣管理、R2 簽名與核心商業邏輯）
+* **即時通訊與多 NPC 導演引擎 (Realtime Chat & Scene Director)：** Go WebSocket Gateway + Scene Director（多 NPC 輪流串流發言、環境旁白 `narrator` 生成、Gemini Streaming）+ Redis Sentinel (跨節點 Pub/Sub、即時環境狀態與短期對話熱快取) + TiDB (Snowflake/ULID 游標分頁主庫 + 原生 Vector Search 長期記憶 RAG)
 * **熱點效能對照模組 (Hot-Path Dual-Engine Benchmark)：** 聊天室高流量熱點讀寫 API（訊息流載入/游標分頁）同步以 Laravel (Swoole) 與 Go (Vibe Coding) 雙語言實作，共用同一套 OpenAPI 規格與 Contract Tests，並透過 k6 + New Relic APM 進行壓測對照與無縫切流
 * **前端應用 (Frontend)：** Vue 3 SPA（部署於 Cloudflare Pages）
 * **文件與 API 契約中心 (Docs & Specs)：** `azurlanebob/docs`（架構圖、ADR 決策紀錄、OpenAPI 3.1 契約、Contract Tests、k6 壓測報告，透過 Cloudflare Pages 部署於 `https://docs.azurlane.uk`）

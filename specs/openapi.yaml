@@ -1,0 +1,120 @@
+openapi: 3.1.0
+info:
+  title: azurlanebob Chat & Hot-Path API Contract
+  version: 0.1.0
+  description: >
+    Shared OpenAPI 3.1 contract for the Chat Hot-Path dual-engine benchmark
+    implemented identically by both Laravel (Swoole/Octane) and Go (go-chat).
+servers:
+  - url: https://api.azurlane.uk
+    description: Production / Edge Gateway via Cloudflare Tunnel
+paths:
+  /healthz:
+    get:
+      summary: Service liveness and readiness probe
+      operationId: getHealthz
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, engine]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: chat-hotpath
+                  engine:
+                    type: string
+                    enum: [laravel-swoole, go]
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /v1/rooms/{roomId}/messages:
+    get:
+      summary: Fetch chat room messages via cursor pagination (Hot-Path Benchmark API)
+      description: >
+        Reads the newest messages from Redis Sentinel hot cache when `before_id` is omitted,
+        and falls back to TiDB indexed cursor scan `(room_id, message_id)` for historical pages.
+        Never uses SQL OFFSET pagination.
+      operationId: listRoomMessages
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Room identifier
+        - name: before_id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Snowflake/ULID cursor; returns messages strictly older than this ID
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          description: Number of messages to return (max 100)
+      responses:
+        "200":
+          description: Paginated message list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Message"
+                  meta:
+                    type: object
+                    required: [has_more, cache_hit, engine]
+                    properties:
+                      next_cursor:
+                        type:
+                          - string
+                          - "null"
+                      has_more:
+                        type: boolean
+                      cache_hit:
+                        type: boolean
+                      engine:
+                        type: string
+                        enum: [laravel-swoole, go]
+
+components:
+  schemas:
+    Message:
+      type: object
+      required: [id, room_id, sender_id, content, created_at]
+      properties:
+        id:
+          type: string
+          description: Lexicographically sortable Snowflake ID or ULID
+        room_id:
+          type: string
+        sender_id:
+          type: string
+        content:
+          type: string
+        attachment_url:
+          type:
+            - string
+            - "null"
+          format: uri
+          description: Cloudflare R2 object URL (if present)
+        created_at:
+          type: string
+          format: date-time

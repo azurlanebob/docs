@@ -1,0 +1,25 @@
+# Secrets & Credentials (Public Repo Guardrail)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*credentials*.json
+secrets/
+
+# Local Polyrepo Workspace Clones
+/repos/
+
+# Local IDE / Agent State
+.antigravity/
+.vscode/
+.idea/
+
+# OS & Build Artifacts
+.DS_Store
+Thumbs.db
+node_modules/
+dist/
+.vitepress/cache/
+.vitepress/dist/

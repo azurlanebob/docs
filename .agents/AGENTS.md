@@ -1,0 +1,98 @@
+# Project Rules & Guidelines
+
+This file contains the workspace-scoped rules and system architecture for the project.
+
+---
+
+# 系統架構：AI-Native GitOps Workflow
+
+## 1. 系統定位與核心技術棧
+本專案為一個「AI 驅動的自動化 CI/CD 中介協調器 (AI Orchestrator)」，負責串接專案管理、AI 程式碼生成、版本控制與 Kubernetes 部署。
+* **核心協調服務 (Orchestrator)：** Go (Golang) + net/http + Goroutines + Air (本地熱重載，非同步處理 Webhook 與 AI 協調)
+* **業務後端服務 (Core Business API)：** Laravel + Swoole (Octane)（負責會員、權限、群組、R2 簽名與核心商業邏輯）
+* **即時通訊與聊天室 (Realtime Chat)：** Go WebSocket Gateway + Redis Sentinel (跨節點 Pub/Sub 與最新訊息熱快取) + TiDB (Snowflake/ULID 游標分頁主庫)
+* **熱點效能對照模組 (Hot-Path Dual-Engine Benchmark)：** 聊天室高流量熱點讀寫 API（訊息流載入/游標分頁）同步以 Laravel (Swoole) 與 Go (Vibe Coding) 雙語言實作，共用同一套 OpenAPI 規格與 Contract Tests，並透過 k6 + New Relic APM 進行壓測對照與無縫切流
+* **前端應用 (Frontend)：** Vue 3 SPA（部署於 Cloudflare Pages）
+* **文件與 API 契約中心 (Docs & Specs)：** `azurlanebob/docs`（架構圖、ADR 決策紀錄、OpenAPI 3.1 契約、Contract Tests、k6 壓測報告，透過 Cloudflare Pages 部署於 `https://docs.azurlane.uk`）
+* **全文搜尋引擎 (Full-Text Search，選配)：** Meilisearch (輕量 Rust 搜尋引擎，未來有歷史對話關鍵字搜尋需求時，透過 Redis Streams 非同步同步索引)
+* **需求、看版與介面設計：** Linear (需求流轉) + Figma (UI/UX 介面設計規範) + Slack (雙向即時通知)
+* **結構化資料庫 (Database)：** TiDB (MySQL 相容分散式資料庫，支援 TiDB Cloud Starter 5G 免費 / 本地 TiUP)
+* **快取與任務佇列 (Cache & Queue)：** Redis (Sentinel 哨兵高可用 3 節點架構)
+* **AI 決策與生成：** Gemini API
+* **CI (持續整合)：** GitHub Actions
+* **CD (持續部署)：** ArgoCD (Pull-based GitOps)
+* **機密與金鑰管理 (Secrets Management)：** Infisical (統一管理 API Keys、Token 與 License)
+* **本地開發與容器引擎 (Local Runtime)：** OrbStack (輕量原生 Docker & Kubernetes 引擎)
+* **網域與入口路由 (Domain & Edge Routing)：** Cloudflare (主網域: azurlane.uk) + Cloudflare Tunnel (安全加密穿透)
+* **檔案與物件儲存 (Object Storage)：** Cloudflare R2 (S3 相容協定、0 元流量出口費、10GB 免費儲存)
+* **監控與可觀測性 (Observability)：** New Relic (Infrastructure Agent + APM)
+
+## 2. 標準自動化工作流程 (4 階段)
+
+### 階段一：需求解析與雙向溝通 (PM Phase)
+1. **觸發：** 使用者在 Linear 建立 Ticket。Linear 發送 Webhook 至 Go Orchestrator。
+2. **非同步處理：** Go 接收後立即回傳 HTTP 200，並啟動 Goroutine。
+3. **AI 審查：** Go 呼叫 Gemini API 審查 Ticket 內容是否包含足夠的技術細節（API 參數、DB 關聯）。
+4. **回饋：** 若資訊不足，Go 透過 API 在 Linear 留言詢問（Slack 同步推播）；若充足，狀態改為 `Ready for Dev`。
+
+### 階段二：AI 自動開發 (Development Phase)
+1. **觸發：** Linear 狀態變更為 `In Progress`。
+2. **開發實作：** Go Orchestrator 呼叫本地端 Agent (Antigravity) 生成 Go/PHP 業務程式碼。
+3. **版本控制：** 自動建立 `feature/*` 分支，提交 Commit，並透過 GitHub API 發起 Pull Request (PR)。
+
+### 階段三：持續整合與打包 (CI Phase)
+1. **單元測試：** GitHub Actions 攔截 PR，執行程式碼掃描與 Unit Test。
+2. **打包映像檔：** PR 合併至 `main` 後，GitHub Actions 執行 `docker build` 並推送至 Registry (Tag 為 Git Commit Hash)。
+3. **更新配置：** GitHub Actions 自動修改 K8s Manifest Repo 中 UAT 站點的 Image Tag。
+
+### 階段四：GitOps 部署與可觀測性監控 (CD & Observability Phase)
+1. **Pull-based 部署：** 位於 EKS / 本地 K8s 內的 ArgoCD 偵測到 Manifest Repo 更新，主動拉取並部署至 UAT。
+2. **驗收通知：** 部署完成後，Go Orchestrator 自動將 Linear 狀態改為 `In Review`。
+3. **上線：** 人工驗收後，將 Manifest Repo 的 Production Image Tag 更新，ArgoCD 自動同步至正式環境。
+4. **系統監控：** 部署後，由 **New Relic** 全面接管監控。
+   - **Infrastructure Agent：** 負責底層 EKS / 本地 K8s 節點的 CPU/RAM/Network 監控。
+   - **APM (Application Performance Monitoring)：** 嵌入至 Go/PHP 容器內，追蹤 API 響應時間與慢查詢 SQL。
+   - **異常告警：** 若 New Relic 偵測到部屬後錯誤率飆高，觸發 Slack 告警，並可聯動回退機制。
+
+---
+
+# Agent 開發技能守則
+
+在執行任何程式碼編寫、重構或建立 PR 時，請嚴格遵守以下開發規範：
+
+## 1. Go Orchestrator 開發守則
+* **Webhook 高併發原則：** 所有對外的 Webhook API Handler (如接收 Linear 請求) 必須在 1 秒內回覆 HTTP 200。禁止在主執行緒中阻塞等待 LLM 回應。必須使用 Goroutines 或 Channel 進行非同步處理。
+* **介面隔離 (Interface Segregation)：** 第三方 API 呼叫 (Linear API, GitHub API, Gemini API, R2/S3 API) 必須封裝為 Interface，確保底層實作可隨時抽換。
+* **依賴注入：** 主程式初始化時需將 Config 與 API Client 注入至對應的 Service 中。
+
+## 2. CI/CD 與基礎設施守則
+* **容器化與本機零污染標準 (Container-First)：**
+  - 維持宿主機 (macOS) 乾淨，**禁止在宿主機直接安裝語言執行環境**（Go、PHP/Swoole、Node.js、k6、cloudflared 等皆統一在 OrbStack Container / K8s Pod 內執行）。
+  - 所有新服務必須附帶輕量化的 `Dockerfile` (優先採用 Alpine Linux base image，並實作 Multi-stage build) 與開發用熱重載設定（Go `air` / Laravel Octane Swoole）。
+* **GitHub 組織與多倉庫規劃 (Organization: `https://github.com/azurlanebob`，全倉庫預設為 `Public` 作品集公開模式)：**
+  - **公開倉庫安全鐵則：** 因所有倉庫皆為 `Public`，嚴禁提交任何明文密鑰、`.env`、Tunnel Credentials JSON 或私有憑證；所有機密一律由 Infisical 注入，並於各 Repo 確實維護 `.gitignore`。
+  - `azurlanebob/.github`：組織首頁門面 (`profile/README.md`) 與共用 CI/PR 範本。
+  - `azurlanebob/docs`：系統架構、ADR、OpenAPI 3.1 規格契約、Contract Tests、k6 壓測與 AI 規範（部署至 `https://docs.azurlane.uk`）。
+  - `azurlanebob/laravel-api`：Laravel + Swoole 核心業務 API，並於內部以獨立模組（如 `app/Modules/ChatHotPath/`）實作熱點 PHP 版（不另拆 Repo）。
+  - `azurlanebob/go-orchestrator`：Go AI Orchestrator（Linear Webhook / Gemini / GitHub 自動化）。
+  - `azurlanebob/go-chat`：Go WebSocket Gateway，並共用同專案內的 TiDB/Redis 倉儲層實作熱點 Go 版。
+  - `azurlanebob/vue-web`：Vue 3 SPA 前端（串接 Cloudflare Pages）。
+  - `azurlanebob/manifests`：純 K8s YAML 部署配置倉庫（ArgoCD 唯一監控來源，與應用程式碼完全分離）。
+* **配置外置與機密安全 (Infisical)：** AI 的 System Prompts、API Keys（Gemini, Linear, GitHub, Slack）、Cloudflare R2 憑證、New Relic License Key 等變動配置與機密，嚴禁 Hardcode 於原始碼中。必須透過 **Infisical** 集中管理，並以環境變數 (ENV) 注入。
+* **檔案儲存標準 (Cloudflare R2)：** 所有檔案上傳與物件儲存模組必須依循 S3 API 標準介面進行封裝，直接透過 S3 Client 與 Cloudflare R2 串接，不依賴本地容器檔案系統。
+* **網域與前後端路由規範 (azurlane.uk)：** 專案統一使用 `azurlane.uk` 及其子網域進行路由導流：
+  - 前端應用 (Vue SPA / Cloudflare Pages)：`https://app.azurlane.uk` 或 `https://azurlane.uk`
+  - 架構與 API 文件站 (Cloudflare Pages)：`https://docs.azurlane.uk`
+  - 後端 API (Go / PHP)：`https://api.azurlane.uk`
+  - 即時通訊 WebSocket (Go Chat Gateway)：`wss://ws.azurlane.uk` (或 `wss://api.azurlane.uk/ws`)
+  - Webhook 接收點 (Linear / GitHub)：`https://webhook.azurlane.uk` (或 `https://api.azurlane.uk/webhook`)
+  - 管理介面 (ArgoCD / Monitoring)：`https://argocd.azurlane.uk`
+* **即時通訊與聊天資料存取規範：**
+  - **跨節點廣播與熱快取：** WebSocket 服務必須為無狀態水平擴充設計，跨 Pod 廣播透過 Redis Sentinel Pub/Sub；各房間最新訊息優先讀取 Redis 熱快取。
+  - **歷史訊息查詢：** 嚴禁使用 `OFFSET` 深分頁，必須以 `(room_id, message_id)` 搭配 Snowflake ID / ULID 進行游標分頁 (Cursor Pagination) 查詢 TiDB。
+  - **全文搜尋 (選配)：** 若啟用 Meilisearch 進行對話關鍵字搜尋，必須透過背景非同步佇列同步，嚴禁阻塞即時發訊主路徑，且不得以搜尋引擎作為唯一主資料庫。
+* **GitHub Actions 規範：** 所有的 CI 流程必須寫在 `.github/workflows/` 下，且必須包含 `test` 與 `build` 兩個相互依賴的 Job。
+
+## 3. 監控與日誌守則 (New Relic)
+* **Log 格式化：** 所有服務輸出的 Log 必須是結構化的 JSON 格式，以利 New Relic 攝取與分析。
+* **APM 追蹤：** 核心 HTTP Handler 與 Database 查詢，必須整合 New Relic APM Agent 進行 Tracing 埋點。

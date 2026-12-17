@@ -16,6 +16,7 @@ This skill provides guidelines and common commands for managing secrets in the p
 * `REDIS_SENTINEL_HOSTS` / `REDIS_PASSWORD` / `REDIS_MASTER_NAME`: Redis Sentinel high-availability connection parameters.
 * `MEILISEARCH_HOST` / `MEILISEARCH_API_KEY` *(Optional)*: Meilisearch full-text search engine for chat history keyword search.
 * `CLOUDFLARE_R2_ACCOUNT_ID` / `CLOUDFLARE_R2_ACCESS_KEY_ID` / `CLOUDFLARE_R2_SECRET_ACCESS_KEY` / `CLOUDFLARE_R2_BUCKET_NAME`: S3-compatible object storage access.
+* `CLOUDFLARE_AI_API_TOKEN`: Cloudflare Workers AI API token (e.g. `@cf/black-forest-labs/flux-1-schnell` NPC avatar generation, paired with `CLOUDFLARE_R2_ACCOUNT_ID`).
 * `BASE_DOMAIN`: `azurlane.uk` (Root domain)
 * `API_BASE_URL`: `https://api.azurlane.uk` (Backend Go/PHP API)
 * `WS_BASE_URL`: `wss://ws.azurlane.uk` (Realtime Chat WebSocket Gateway)

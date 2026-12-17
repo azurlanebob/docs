@@ -65,6 +65,16 @@ paths:
             maximum: 100
             default: 50
           description: Number of messages to return (max 100)
+        - name: locale
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [en, zh-CN, zh-TW, ja, ko, es, pt-BR, fr, de, ru, id]
+            default: en
+          description: >
+            Target viewer locale for message resolution. Returns original_content if source_locale matches viewer locale,
+            canonical English if locale is en, or cached translation from chat_message_translations.
       responses:
         "200":
           description: Paginated message list
@@ -112,6 +122,11 @@ components:
         atmosphere:
           type: string
           example: 溫暖但帶著一絲神秘
+        location_translations:
+          type: object
+          additionalProperties:
+            type: string
+          description: Optional localized display names for custom scene locations
 
     Message:
       type: object
@@ -136,6 +151,28 @@ components:
           description: Display name of the speaker (e.g., NPC character name or "旁白")
         content:
           type: string
+          description: Resolved message text in the requested viewer locale
+        source_locale:
+          type: string
+          default: en
+          description: Original BCP-47 locale in which the message was authored
+        original_content:
+          type:
+            - string
+            - "null"
+          description: Raw original text authored by the speaker (when non-English or explicitly stored)
+        canonical_content:
+          type: string
+          description: Canonical English text stored in TiDB
+        locale:
+          type: string
+          description: Resolved display locale for `content`
+        is_translated:
+          type: boolean
+          description: True when `content` is a translation rather than the speaker's original language
+        translation_pending:
+          type: boolean
+          description: True when a requested non-English translation is not yet cached and is being backfilled asynchronously
         attachment_url:
           type:
             - string

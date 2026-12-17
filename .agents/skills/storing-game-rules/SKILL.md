@@ -125,3 +125,24 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 - **免費雲端 LLM 備援鏈（Groq ➔ GPTProto ➔ OpenRouter）**：**100% 保留給 Storing 遊戲核心（`go-chat` 多 NPC 對話、語意抽取與多語言翻譯）**。
 - **Linear 需求討論、規格審查與自動開發**：由 **Antigravity** 透過 `go-orchestrator` 零 LLM 佇列路由親自處理，不消耗免費聊天額度。
+
+---
+
+## 8. 沉浸式 UI 與敘事體驗設計原則（Immersive UI Design Principles）
+
+*(核心準則：以「深入體驗、零出戲」為最高標準)*
+
+1. **嚴禁程式／工程術語外洩至玩家介面（Zero Out-of-World Jargon）**
+   - 玩家主介面（包含下拉選單、標籤、按鈕、提示文案、狀態列與對話框）**禁止直接出現** `offset`、`Append-Only`、`scene.update`、`WSS`、`WebSocket`、`JSON`、`HTTP`、`Enum`、`API`、`null`、`undefined` 或任何原始欄位名／內部事件名。
+   - 所有系統機制必須轉譯為符合中世紀奇幻世界觀的敘事語彙（例如：「永不抹除的冒險履歷」、「酒館傳訊連線中」、「述說中…」）。
+2. **曆法與歷史紀年必須符合世界觀語境（禁止顯示 `offset` 與負數年份）**
+   - 王國曆法下拉選單不可顯示 `offset -1000` 等工程公式，應顯示世界內紀年說明與當前換算年分（例如：`奧瑞恩王國曆（奧瑞恩曆 100 年）` 或 `奧瑞恩王國曆（奧瑞恩建國前 100 年）`）。
+   - 換算當地年份 `localYear = starYear + year_offset` 時：
+     - `localYear > 0` ➔ 顯示 `<紀元名> ${localYear} 年`（例：`奧瑞恩曆 100 年`）
+     - `localYear === 0` ➔ 顯示 `<紀元名>建國元年`
+     - `localYear < 0` ➔ 顯示 `<紀元名>建國前 ${Math.abs(localYear)} 年`（例：`奧瑞恩建國前 100 年`，**嚴禁出現 `-100 年`**）
+   - 若長壽角色的出生星歷推算至 `<= 0`，顯示為 `星歷前 ${Math.abs(year)} 年`（`0` 為 `星歷元年`），不得顯示負號。
+3. **統一敘事語氣與視覺沉浸感**
+   - 錯誤訊息、空狀態、確認視窗與載入提示皆以「冒險者公會／旅人日誌」的世界觀口吻撰寫，避免冰冷的技術報錯字樣讓玩家出戲。
+4. **開發者／作品集輔助資訊與遊戲沉浸區隔離**
+   - 如即時 AI 引擎狀態、雙引擎歷史壓測等屬技術展示需求的功能，應保持低調收合或置於輔助區塊，絕不把內部技術術語混入遊戲設定選單與故事敘事流程中。

@@ -119,4 +119,5 @@ This file contains the workspace-scoped rules and system architecture for the pr
   3. **統一遊戲星歷時間與因果序痕跡**：每年 12 月 × 每月 30 天、24 小時制、四季制（`3–5 月：春`、`6–8 月：夏`、`9–11 月：秋`、`12–2 月：冬`，待加入地理系統再擴充區域差異）；星歷進度綁定角色時間線，多王國年歷以相對星歷偏移值換算（內建奧瑞恩王國曆 `offset = -1000`）；所有紀錄與顯示一律用星歷，並依星歷時間進行因果隔離（只讀取 `star_time <= 當前時間` 的玩家痕跡，不劇透未來，並讓較晚經過的玩家可從 NPC 口中得知先旅者留下的事蹟）。
   4. **11 語系與英語基準存儲**：支援 `en`、`zh-CN`、`zh-TW`、`ja`、`ko`、`es`、`pt-BR`、`fr`、`de`、`ru`、`id`（預設 `en`），存原文＋英文，翻譯快取持久化並支援切換原文。
   5. **免費 LLM 專留聊天室**：Groq / GPTProto / OpenRouter 備援鏈專供 `go-chat`，Linear 討論與開發由 Antigravity 處理。
+  6. **深度沉浸式 UI 原則（零出戲）**：玩家介面嚴禁出現程式／工程術語（如 `offset`、`Append-Only`、`scene.update`、`WSS`、負數年份）；曆法與紀年一律以世界觀敘事表達（例如 `奧瑞恩建國前 100 年`、`奧瑞恩曆 100 年`、`星歷前 400 年`）。
 * **規則同步義務：** 若討論新需求時發現與既有規則衝突，**必須先提出討論**；凡討論定案的新增或變更規則，**必須同步更新 `.agents/skills/storing-game-rules/SKILL.md` 並推送至 `azurlanebob/docs`**。

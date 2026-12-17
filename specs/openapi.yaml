@@ -75,6 +75,15 @@ paths:
           description: >
             Target viewer locale for message resolution. Returns original_content if source_locale matches viewer locale,
             canonical English if locale is en, or cached translation from chat_message_translations.
+        - name: viewer_star_timestamp
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+          description: >
+            Optional Star Calendar timestamp of the viewing character. Enforces timeline causality isolation
+            when resolving `sender_avatar_url` (`effective_star_timestamp <= min(msg.star_timestamp, viewer_star_timestamp)`).
       responses:
         "200":
           description: Paginated message list
@@ -179,10 +188,149 @@ components:
             - "null"
           format: uri
           description: Cloudflare R2 object URL (if present)
+        sender_avatar_url:
+          type:
+            - string
+            - "null"
+          format: uri
+          description: >
+            Resolved Cloudflare R2 avatar URL for the speaker at `star_timestamp`,
+            strictly respecting `effective_star_timestamp <= msg.star_timestamp` causality isolation.
+        star_timestamp:
+          type: integer
+          format: int64
+          default: 0
+          description: Canonical Star Calendar timestamp (minutes) when the message was authored
         scene_snapshot:
           oneOf:
             - $ref: "#/components/schemas/SceneSnapshot"
             - type: "null"
+        created_at:
+          type: string
+          format: date-time
+
+    StarTime:
+      type: object
+      required: [year, month, day, hour, minute]
+      properties:
+        year:
+          type: integer
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+        day:
+          type: integer
+          minimum: 1
+          maximum: 30
+        hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        minute:
+          type: integer
+          minimum: 0
+          maximum: 59
+
+    NpcAvatar:
+      type: object
+      description: Append-only Star Calendar timeline entry for an NPC portrait stored in Cloudflare R2
+      required: [id, npc_id, effective_star_timestamp, image_url, trigger_reason]
+      properties:
+        id:
+          type: string
+          description: ULID identifier
+        npc_id:
+          type: string
+        effective_star_time:
+          oneOf:
+            - $ref: "#/components/schemas/StarTime"
+            - type: "null"
+        effective_star_timestamp:
+          type: integer
+          format: int64
+        image_url:
+          type: string
+          format: uri
+        appearance_delta:
+          type:
+            - string
+            - "null"
+        trigger_reason:
+          type: string
+          enum: [initial_spawn, equipment_changed, appearance_changed]
+        source_message_id:
+          type:
+            - string
+            - "null"
+        created_at:
+          type: string
+          format: date-time
+
+    RoomNpc:
+      type: object
+      description: >
+        Publicly observable NPC presence payload for room sidebars and WebSocket snapshots.
+        Hidden attributes (rpg_class, life_goal, persona_prompt, suspicion_level) are omitted
+        and `avatars` is strictly truncated to `effective_star_timestamp <= viewer_star_timestamp`.
+      required: [id, name, is_active, is_engaged]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        race:
+          type: string
+        avatar_url:
+          type:
+            - string
+            - "null"
+          format: uri
+        avatars:
+          type: array
+          items:
+            $ref: "#/components/schemas/NpcAvatar"
+        appearance_summary:
+          type: string
+        mobility:
+          type: string
+          enum: [anchored, companion]
+        home_location:
+          type: string
+        location:
+          type: string
+        is_active:
+          type: boolean
+        is_engaged:
+          type: boolean
+        discovered_star_timestamp:
+          type: integer
+          format: int64
+
+    NpcAvatarUpdatedEvent:
+      type: object
+      description: WebSocket event broadcast when a background Workers AI portrait completes and uploads to R2
+      required: [type, room_id, npc_id, avatar, avatar_url, effective_star_timestamp]
+      properties:
+        type:
+          type: string
+          const: npc.avatar.updated
+        room_id:
+          type: string
+        npc_id:
+          type: string
+        sender_id:
+          type: string
+        sender_name:
+          type: string
+        avatar:
+          $ref: "#/components/schemas/NpcAvatar"
+        avatar_url:
+          type: string
+          format: uri
+        effective_star_timestamp:
+          type: integer
+          format: int64
         created_at:
           type: string
           format: date-time

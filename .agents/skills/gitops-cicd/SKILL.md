@@ -111,7 +111,13 @@ spec:
 
 ---
 
-## 3. Core GitOps Rules for Agents
+## 3. Core GitOps & Versioning Rules for Agents
 1. **Never use `kubectl apply` directly in CI**: Deployment is strictly pull-based via ArgoCD.
-2. **Commit Hash Tagging**: Always tag images with the short or full Git Commit Hash (`${{ github.sha }}`), never rely on mutable `latest` tags in production.
-3. **Self-Healing Enabled**: ArgoCD `selfHeal: true` ensures that any manual tampering with cluster resources is automatically reverted to the state defined in Git.
+2. **Dual-Track Versioning (Commit SHA + SemVer 2.0.0 on `main`)**:
+   - Every merge to `main` automatically computes and pushes a **Semantic Versioning 2.0.0** Git tag (`vMAJOR.MINOR.PATCH`, starting at `v0.1.0`) based on **Conventional Commits** (`BREAKING CHANGE` / `!:` -> MAJOR, `feat:` -> MINOR, others -> PATCH) and publishes a GitHub Release with auto-generated notes.
+   - Backend Docker images are tagged with BOTH immutable `${{ github.sha }}` (for UAT continuous delivery) and `${{ steps.semver.outputs.tag }}` (`vX.Y.Z`, recommended for Production promotion in `manifests/apps/overlays/prod/`). Never rely on mutable `latest` tags in production.
+3. **Full-Stack CI Test Gate**:
+   - `laravel-api`: `php artisan test`
+   - `go-chat` & `go-orchestrator`: `go test -v -race -cover ./...`
+   - `vue-web`: `npm run type-check` (`vue-tsc --noEmit`) + `npm test` (`vitest run`)
+4. **Self-Healing Enabled**: ArgoCD `selfHeal: true` ensures that any manual tampering with cluster resources is automatically reverted to the state defined in Git.

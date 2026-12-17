@@ -102,7 +102,10 @@ This file contains the workspace-scoped rules and system architecture for the pr
   - **跨節點廣播與熱快取：** WebSocket 服務必須為無狀態水平擴充設計，跨 Pod 廣播透過 Redis Sentinel Pub/Sub；各房間最新訊息優先讀取 Redis 熱快取。
   - **歷史訊息查詢：** 嚴禁使用 `OFFSET` 深分頁，必須以 `(room_id, message_id)` 搭配 Snowflake ID / ULID 進行游標分頁 (Cursor Pagination) 查詢 TiDB。
   - **全文搜尋 (選配)：** 若啟用 Meilisearch 進行對話關鍵字搜尋，必須透過背景非同步佇列同步，嚴禁阻塞即時發訊主路徑，且不得以搜尋引擎作為唯一主資料庫。
-* **GitHub Actions 規範：** 所有的 CI 流程必須寫在 `.github/workflows/` 下，且必須包含 `test` 與 `build` 兩個相互依賴的 Job。
+* **GitHub Actions 與語意化版號規範（SemVer 2.0.0 + Conventional Commits）：**
+  - 所有的 CI 流程必須寫在 `.github/workflows/` 下，且必須包含 `test` 與 `build` 兩個相互依賴的 Job（`laravel-api` 跑 `php artisan test`、`go-chat`/`go-orchestrator` 跑 `go test -v -race -cover ./...`、`vue-web` 跑 `vue-tsc --noEmit` + `vitest run`）。
+  - 所有 Commit 必須遵守 **Conventional Commits**（`feat:`、`fix:`、`test:`、`ci:`、`refactor:`、`docs:`，重大不相容變更附 `BREAKING CHANGE:` 或 `!:`）。
+  - 合併至 `main` 且 CI 測試通過後，GitHub Actions 自動依 **Semantic Versioning 2.0.0（SemVer，`vMAJOR.MINOR.PATCH`）** 計算下一版號（首版 `v0.1.0`；`BREAKING CHANGE`/`!:` 升 MAJOR、`feat:` 升 MINOR、`fix:`/`test:`/`ci:` 等升 PATCH），自動在 `main` 打上 Annotated Git Tag、建立 GitHub Release（含自動產生 Release Notes），並為後端 GHCR Docker Image 同時標記 Commit SHA 與 `vX.Y.Z`。
 
 ## 3. 監控與日誌守則 (New Relic)
 * **Log 格式化：** 所有服務輸出的 Log 必須是結構化的 JSON 格式，以利 New Relic 攝取與分析。

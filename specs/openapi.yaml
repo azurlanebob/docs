@@ -269,7 +269,16 @@ paths:
             format: int64
           description: >
             Optional Star Calendar timestamp of the viewing character. Enforces timeline causality isolation
-            when resolving `sender_avatar_url` (`effective_star_timestamp <= min(msg.star_timestamp, viewer_star_timestamp)`).
+            when resolving `sender_avatar_url` (`effective_star_timestamp <= min(msg.star_timestamp, viewer_star_timestamp)`),
+            and filters character-scoped messages (`star_timestamp <= viewer_star_timestamp`) when `character_id` is supplied.
+        - name: character_id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: >
+            Optional player character identifier to isolate message history, Redis Hot Cache keys,
+            and Star Calendar causality per character storyline within a shared room.
       responses:
         "200":
           description: Paginated message list
@@ -430,6 +439,11 @@ components:
             - string
             - "null"
           description: Display name of the speaker (e.g., NPC character name or "旁白")
+        character_id:
+          type:
+            - string
+            - "null"
+          description: Player character ID owning this storyline message (if scoped)
         content:
           type: string
           description: Resolved message text in the requested viewer locale

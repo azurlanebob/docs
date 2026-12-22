@@ -30,7 +30,7 @@ This file contains the workspace-scoped rules and system architecture for the pr
 ## 2. 標準自動化工作流程 (4 階段)
 
 ### 階段一：需求解析與雙向溝通 (PM Phase)
-1. **觸發：** 使用者在 Linear 建立 Ticket 或回覆留言。Linear 發送 Webhook (`Issue` / `Comment`) 至 Go Orchestrator。
+1. **觸發（忽略 `Backlog` 草案）：** `Backlog` 狀態保留給使用者撰寫需求草案，Go Orchestrator 與 Antigravity **一律不監聽、不排入佇列、不回覆**（包含在 `Backlog` 建立 Ticket、編輯內容或留言），避免浪費 Token。當使用者於 `Todo` 直接開單、將草案**從 `Backlog` 拉至 `Todo`**，或於 `Todo`／`In Progress`／`In Review` 回覆留言時，Linear 發送 Webhook (`Issue` / `Comment`) 至 Go Orchestrator 觸發流程。
 2. **非同步路由（零免費 LLM 消耗）：** Go 接收後於 `<1s` 回覆 HTTP 200，驗證簽章與防自回迴圈後，推入 Redis Sentinel 佇列（`PM_REVIEW_MODE=queue`，將免費模型額度 100% 保留給 `go-chat` 聊天室）。
 3. **Antigravity 規格審查與討論：** Antigravity 自動排程領單，**強制先讀取 `.agents/skills/storing-game-rules/SKILL.md` 遊戲規則聖經與真實專案程式碼**，與使用者在 Linear 多輪討論；若新需求與既定規則衝突須主動提出確認，定案規則須同步更新回 `storing-game-rules/SKILL.md`。
 4. **回饋：** 規格定案後提示推進至 `In Progress` 進入自動開發。

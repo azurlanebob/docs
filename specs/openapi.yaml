@@ -255,6 +255,10 @@ components:
           type: string
           enum: [user, npc, narrator]
           description: Distinguishes player messages, multi-NPC dialogue, and scene narration
+        beat_type:
+          type: string
+          enum: [narrator, dialogue, action_only, interrupt]
+          description: Optional choreography beat classification for scene rendering (defaults to dialogue for legacy messages)
         sender_id:
           type: string
           description: User ID, NPC ID, or "narrator"

@@ -67,21 +67,22 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 3. NPC 獨立認知網、個性與人生目標
 
-*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-8` ➔ `BOB-12` 定案)*
+*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-8` ➔ `BOB-12` ➔ `BOB-16` 定案)*
 
 1. **公開外觀 vs 隱藏能力、年齡與名字嚴格隔離（Information Asymmetry）**
    - NPC 第一眼**只看得到**角色公開外觀（種族、體形、性別、外貌風格、外顯裝備；若無特別強調則視為**一般長相**），並據此客製化對話；**不可主動將角色名稱（`name`）或真實歲數當作公開外觀直接洩漏給尚未認識該玩家的 NPC**。
    - 角色名字、真實年齡／出生星歷、隱藏能力、背景與秘密（如會打鐵、其實是聖騎士或活了數百年的死靈法師）**預設對所有 NPC 不可見**；NPC 僅能從外貌旁觀猜測年紀感，須經玩家親口告知或對話問出後寫入 `npc_character_knowledge` 才可見，嚴禁 Prompt 劇透。
 2. **NPC 綁定獨立認知條件＋多來源多日期紀錄（`npc_character_knowledge`）**
-   - 認知紀錄綁定 `(npc_id, target_character_id)`，只有透過「玩家親口告知」、「其他玩家轉述」、「其他 NPC 轉述」或「現場目擊」才會寫入該 NPC 的認知表。
+   - 認知紀錄綁定 `(world_id, npc_id, target_character_id)` 並支援 `visibility`（`'character'` / `'world'`），只有透過「玩家親口告知」、「其他玩家轉述」、「其他 NPC 轉述」或「現場目擊」才會寫入該 NPC 的認知表。
+   - `go-chat` 推論讀取採 `WHERE world_id = ? AND npc_id = ? AND (target_character_id = ? OR visibility = 'world') AND (learned_star_timestamp = 0 OR learned_star_timestamp <= ?)`，確保 `world_id` 與星歷因果隔離；玩家個人端認知列表（`listNpcKnowledge`）僅回傳 `target_character_id = ?` 的紀錄，不混入未綁定該角色的 `world` 傳聞。
    - **允許同一個情報保留多筆紀錄**，每筆皆須押上**遊戲星歷時間**（含可排序的星歷時間戳記）與**情報來源處**。
    - **角色變動不洗掉 NPC 舊認知**：若角色外觀／言行與 NPC 既有認知產生反差（例如自稱聖騎士但外觀極為陰暗），NPC 認知會加上「**懷疑**」並自然接梗反應，絕不直接覆寫歷史記憶。
 3. **NPC 資料庫化、6 維度性格與異常經歷、內心獨白隔離與動態登場**
-   - 所有 NPC 存於 TiDB，具備獨立**6 維度性格參數（0–100）**：**勇氣（`courage`）、疑心（`suspicion`）、行動力（`proactivity`）、利他性（`altruism`）、外向度（`extroversion`）、直率度（`directness`）**，並搭配外置於 `WorldPack` 的職業基準區間表與獨立**人生目標**（`life_goal`）及短期動態目標（`short_term_goal`）。
+   - 所有 NPC 存於 TiDB，具備獨立**6 維度性格參數（0–100）**：**勇氣（`courage`）、疑心（`suspicion`）、行動力（`proactivity`）、利他性（`altruism`）、外向度（`extroversion`）、直率度（`directness`）**，並搭配外置於 `WorldPack` 的職業基準區間表與獨立**人生目標**（`life_goal`）及短期動態目標（`short_term_goal`）。既有僅含 4 維度之資料遷移時保留舊鍵值並相容補齊 6 維度與預設面具。
    - **外顯面具（`surface_persona`）**：當 `directness < 40` 時強制賦予表裡不一之外顯面具標籤（如「笑面虎」、「唯唯諾諾」），對外台詞必須維持面具，真實算計只流露於 `internal_thought`。
-   - **異常值觸發經歷（Outlier-Driven Backstory）**：動態生角時依職業基準擲骰，各維度 **85%** 落於常態區間、**15%** 觸發異常偏移（超出區間 `±20` 以上，單角最多保留 `1–2` 項異常），再由輕量 AI 生成 `≤ 50` 字具體過往經歷寫入人設作為永久性格錨點。
-   - **獨立玩家關係與記憶濃縮**：透過 `npc_player_relationships` 綁定 `(world_id, npc_id, target_character_id)` 記錄認識程度、好感度（`-100 ~ 100`）與印象標籤（數值嚴禁外洩至玩家側欄）；短期記憶僅留近 `5–10` 筆 `recent_events`，更舊事件由背景任務壓縮入 `summary`。
-   - **內心獨白（`internal_thought`）嚴格隔離**：後端保留近 `1–3` 輪獨白餵回給該 NPC 維持立場與心機連貫（超過 3 輪即捨棄）；**前端遊玩介面與公開故事書一律預設隱藏**（未來僅可由特定 RPG 技能條件解鎖）。
+   - **異常值觸發經歷（Outlier-Driven Backstory）**：動態生角時先依職業基準確定性擲骰讓 NPC 立即登場，各維度 **85%** 落於常態區間、**15%** 觸發異常偏移（超出區間 `±20` 以上，單角最多保留 `1–2` 項異常），再於 **Layer 4 非同步**（或併入該次結構化轉場結果）由輕量 AI 生成 `≤ 50` 字英文基準過往經歷寫入 `npcs.anomalies`（降級時採 `WorldPack` 規則式 fallback 短述）作為永久性格錨點。
+   - **獨立玩家關係與記憶濃縮**：透過 `npc_player_relationships` 與 `npc_memory_summaries` 統一以複合鍵 `(world_id, npc_id, target_character_id)` 隔離不同玩家角色與星歷時間線。前者記錄認識程度、好感度（`-100 ~ 100`，單回合增減夾擊 `-20 ~ +20`）與印象標籤（數值嚴禁外洩至玩家側欄）；後者保留近 `5–10` 筆（預設 8 筆）`recent_events` 並搭配 `summarized_up_to_message_id` 與 `summarized_up_to_star_timestamp`，更舊事件由背景任務非同步壓縮入 `summary`。
+   - **內心獨白（`internal_thought`）嚴格隔離**：以 `(world_id, npc_id, target_character_id)` 持久化保留近 `1–3` 輪獨白餵回給該 NPC 維持立場與心機連貫（超過 3 輪即捨棄，避免跨 Pod 遺失或跨角串線）；1-on-1 對話維持 `StreamTurn` 逐字串流，回合結束後於 **Layer 4 非同步** 結算本輪 `internal_thought`、好感度增量與印象標籤（群戲 `scene_beats` 則於 Layer 3 同次輸出）。**前端遊玩介面與公開故事書一律預設隱藏**（後端預留 `InsightUnlockChecker` 介面，預設回傳 `false`，待未來 RPG「洞察」等技能條件解鎖）。
    - 區分 **駐點 NPC**（如港邊酒館老闆娘・艾琳，固定駐留原據點）與 **隨行 NPC**（如流浪劍士・雷恩，可隨玩家移動轉場）。
    - **故事動態建檔與群體漸進展開（Dynamic NPC Spawning & Progressive Group Expansion）**：
      - **提到就算（Any In-Scene Mention Spawns）**：不論是**玩家發言**、**場景旁白（`narrator`）**或**既有 NPC 對話**中，只要提到當前場景內出現尚未建檔的新在場人物或群體（例如「角落有一桌矮人在喝酒」、「吧台旁坐著一名女精靈」；僅排除純假設、傳聞或不在現場的遠方人物），即刻自動建檔寫入資料庫並綁定當前地點；尚未被玩家主動搭話前設為 `passive`（在場未搭話，不強行插嘴）。

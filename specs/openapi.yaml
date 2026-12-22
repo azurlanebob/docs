@@ -380,7 +380,8 @@ components:
       type: object
       description: >
         Publicly observable NPC presence payload for room sidebars and WebSocket snapshots.
-        Hidden attributes (rpg_class, life_goal, persona_prompt, suspicion_level) are omitted
+        Hidden attributes (rpg_class, life_goal, short_term_goal, persona_prompt, surface_persona,
+        anomalies, 6D personality_profile scores, affinity, and internal_thought) are strictly omitted,
         and `avatars` is strictly truncated to `effective_star_timestamp <= viewer_star_timestamp`.
       required: [id, name, is_active, is_engaged]
       properties:
@@ -500,3 +501,91 @@ components:
         visual_style_label:
           type: string
           example: Realistic Medieval Photography
+
+    NpcInsightProjection:
+      type: object
+      description: >
+        Conditional insight projection reserved for future RPG skills (e.g., Insight).
+        Always returns `unlocked: false` with omitted fields by default (`InsightUnlockChecker`).
+      required: [unlocked]
+      properties:
+        unlocked:
+          type: boolean
+          default: false
+        surface_persona:
+          type: string
+        short_term_goal:
+          type: string
+        anomalies:
+          type: array
+          items:
+            type: object
+            properties:
+              dimension:
+                type: string
+              direction:
+                type: string
+                enum: [high, low]
+              offset:
+                type: integer
+              value:
+                type: integer
+              backstory_en:
+                type: string
+        affinity:
+          type:
+            - integer
+            - "null"
+          minimum: -100
+          maximum: 100
+        impression_tags:
+          type: array
+          items:
+            type: string
+
+    NpcKnowledgeRecord:
+      type: object
+      description: >
+        Star-Calendar-dated NPC cognition record scoped by `(world_id, npc_id, target_character_id)`
+        with `visibility` (`character` | `world`). Player-facing `/v1/characters/{id}/npc-knowledge`
+        strictly filters to `visibility = character` and `learned_star_timestamp <= T`.
+      required: [id, world_id, npc_id, target_character_id, visibility, fact_category, fact_content, source_type, source_actor_name]
+      properties:
+        id:
+          type: string
+        world_id:
+          type: string
+          default: world_medieval
+        npc_id:
+          type: string
+        target_character_id:
+          type: string
+        visibility:
+          type: string
+          enum: [character, world]
+          default: character
+        fact_category:
+          type: string
+          enum: [identity, skill, passive, equipment, story, suspicion]
+        fact_content:
+          type: string
+        source_type:
+          type: string
+          enum: [self_disclosed, heard_from_player, heard_from_npc, observed]
+        source_actor_id:
+          type:
+            - string
+            - "null"
+        source_actor_name:
+          type: string
+        room_id:
+          type:
+            - string
+            - "null"
+        learned_star_time:
+          $ref: "#/components/schemas/StarTime"
+        learned_star_timestamp:
+          type: integer
+          format: int64
+        is_suspected:
+          type: boolean

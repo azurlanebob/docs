@@ -15,7 +15,10 @@
 ### 1. 資料模型設計（TiDB：結構化 + 原生 Vector Search + `world_id` 多租戶）
 採用 `worlds` 世界包配置表結合既有核心業務表，並於各核心表加入 `world_id`（預設 `world_medieval`）複合索引（完整 `WorldPack` 解耦決策見 [ADR-0004](./0004-stateless-worldpack-multi-tenant.md)）：
 - `worlds`：無狀態多題材設定（`id`, `genre_rules`, `calendar_config`, `races`, `occupation_baselines`, `starting_character_policy`, `visual_pipeline`）。
-- `npcs`：角色設定（`id`, `world_id`, `name`, `persona_prompt`, `speaking_style`, `personality_profile` [6 維度], `avatar_url` [R2]）。
+- `npcs`：角色設定（`id`, `world_id`, `name`, `persona_prompt`, `speaking_style`, `life_goal`, `short_term_goal`, `personality_profile` [6 維度：`courage`/`suspicion`/`proactivity`/`altruism`/`extroversion`/`directness`]、`surface_persona`、`anomalies` [JSON], `avatar_url` [R2]）。
+- `npc_character_knowledge`：NPC 獨立認知表，支援 `visibility`（`'character'` | `'world'`）與複合索引 `(world_id, npc_id, visibility, learned_star_timestamp)`，推論查詢嚴格鎖定 `WHERE world_id = ? AND npc_id = ? AND (target_character_id = ? OR visibility = 'world') AND (learned_star_timestamp = 0 OR learned_star_timestamp <= ?)`；玩家端 `listNpcKnowledge` 僅回傳 `visibility = 'character'`。
+- `npc_player_relationships`：複合鍵 `(world_id, npc_id, target_character_id)`，儲存 `acquaintance_status`、`affinity`（`-100 ~ 100`，單回合增量夾擊 `-20 ~ +20`）、`impression_tags` 與後端專屬 `recent_thoughts`（1–3 輪 `internal_thought` 視窗，跨 Pod 持久化不外洩）。
+- `npc_memory_summaries`：複合鍵 `(world_id, npc_id, target_character_id)`，維護最近 `5–10` 筆（預設 `8` 筆）`recent_events`，更舊對話非同步壓縮至英文基準 `summary` 並記錄 `summarized_up_to_message_id` 與 `summarized_up_to_star_timestamp`。
 - `rooms`：房間與即時環境狀態（`id`, `world_id`, `title`, `location`, `weather`, `time_of_day`, `atmosphere`, `scene_context`）。
 - `room_npcs`：多對多關聯表（`room_id`, `world_id`, `npc_id`, `is_active`, `mood`），支援隨時邀請/移出多個 NPC。
 - `chat_messages`：對話與旁白紀錄（`id` [ULID/Snowflake], `world_id`, `room_id`, `sender_type` [`user` | `npc` | `narrator`], `sender_id`, `sender_name`, `content`, `attachment_url`, `scene_snapshot` [JSON], `created_at`），複合索引 `(room_id, id)` 游標分頁。
@@ -24,8 +27,9 @@
 ### 2. Scene Director（場景導演調度器，運行於 `go-chat`）
 為避免多個 NPC 同時搶話或無限連鎖燒毀 LLM 額度：
 1. **回合編排**：玩家發言或環境變更（如天氣轉涼）時，由輕量級 Director 決策本回合是否需要「旁白 (`narrator`)」描寫環境，以及依序發言的 NPC 順序（如 `["narrator", "npc_innkeeper", "npc_knight"]`）。
-2. **依序串流接話**：每位講者透過 Gemini Streaming API 逐字推送至 WebSocket，下一位 NPC 會讀取前一位剛說完的內容再自然接話。
-3. **成本護欄**：嚴格限制單回合連鎖發言上限（預設 `max_turns_per_round = 3`），且系統事件/旁白寫入 Redis 熱快取與 TiDB。
+2. **動態擬真性格與內心獨白隔離（BOB-16）**：動態建檔新 NPC 依 `WorldPack.occupation_baselines` 擲骰（85% 常態 / 15% ±20 異常、單角上限 1–2 項），`directness < 40` 強制賦予 `surface_persona` 外顯面具，並於 Layer 4 非同步生成 `≤ 50` 字過往經歷。1-on-1 維持 `StreamTurn` 串流體驗並在 Layer 4 非同步結算 `internal_thought`（1–3 輪視窗）、好感度增量與記憶濃縮；群戲 `scene_beats` 於 Layer 3 同次產出。側欄、WebSocket 與故事書嚴格隱藏 6 維度數值、好感度、`surface_persona`、`anomalies`、`short_term_goal` 與 `internal_thought`（預留 `InsightUnlockChecker` 介面待未來技能系統解鎖）。
+3. **依序串流接話**：每位講者透過 Gemini Streaming API 逐字推送至 WebSocket，下一位 NPC 會讀取前一位剛說完的內容再自然接話。
+4. **成本護欄**：嚴格限制單回合連鎖發言上限（預設 `max_turns_per_round = 3`），且系統事件/旁白寫入 Redis 熱快取與 TiDB。
 
 ### 3. WebSocket 即時串流事件協議 (`wss://ws.azurlane.uk`)
 - Client ➔ Server：`user.message`、`scene.update`（主動切換地點/天氣/氛圍）

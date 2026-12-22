@@ -88,9 +88,9 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
      - **提到就算（Any In-Scene Mention Spawns）**：不論是**玩家發言**、**場景旁白（`narrator`）**或**既有 NPC 對話**中，只要提到當前場景內出現尚未建檔的新在場人物或群體（例如「角落有一桌矮人在喝酒」、「吧台旁坐著一名女精靈」；僅排除純假設、傳聞或不在現場的遠方人物），即刻自動建檔寫入資料庫並綁定當前地點；尚未被玩家主動搭話前設為 `passive`（在場未搭話，不強行插嘴）。
      - **群體漸進式展開（先 1 位代表，互動時再補建其餘成員）**：遇複數群體描述（如「一桌矮人」、「幾位年輕的農夫」）時，**初登場先建立 1 位代表性 NPC**（註記其所屬群體與同桌／同行成員情境），**待玩家實際與該代表或該群體互動時，再動態補建該群體剩下的同伴 NPC**（各具獨立外觀、性格與 `(npc_id, target_character_id)` 認知表）；唯有敘事當下即明確分別描寫不同個體時才直接各別建檔。
      - **世界觀與認知隔離護欄**：所有動態建立之 NPC 皆須嚴格遵守當前 `WorldPack` 世界觀與認知隔離鐵則（初始僅見玩家公開外觀，不預載未知姓名、年齡或隱藏能力）。
-   - **種族自然壽命與星歷存在區間（`BOB-21` 定案）**：
-     - 於 `WorldPack.Races` 為各奇幻種族設定「自然壽命基準年數（`natural_lifespan_years`）」與「上下波動 `20%`（`±20%`）」之壽命區間（例如人類自然壽命基準 `100` 歲，實際自然壽命落於 `80–120` 歲）；**若發生故事意外提早死去則不在此限**（記錄 `death_star_timestamp`）。
-     - 生成或初始化 NPC（含種子與動態登場 NPC）時，同步計算並持久化 `birth_star_timestamp`、`natural_lifespan_years` 與 `expected_death_star_timestamp`（意外早逝時壓上 `death_star_timestamp`），藉此確保每位 NPC 在星歷時間軸上的合理存在時間區間。
+   - **種族自然壽命與創建年紀／星歷存在區間（`BOB-21` 定案）**：
+     - 於 `WorldPack.Races` 為各奇幻種族設定「自然壽命基準年數（`natural_lifespan_years`）」與「上下波動 `20%`（`±20%`）」之壽命區間（Storing 中世紀基準：`human` 100 歲、`orc` 75 歲、`dragonborn` 120 歲、`half_elf` 180 歲、`star_cantor_kin` 240 歲、`dwarf` 350 歲、`elf` 700 歲）；**若發生故事意外提早死去則不在此限**（記錄 `death_star_timestamp`）。
+     - **NPC 創建／動態登場時皆必賦予合理年紀**：種子 NPC 依基準星歷設定登場年紀；動態登場 NPC 由 AI 依外貌／背景抽出登場年紀（未指定或降級時依該種族合理成年區間安全擲骰，並對齊外貌年齡感）。系統以「當前星歷時間 − 登場年紀」反推持久化 `birth_star_timestamp`，並依 `natural_lifespan_years ± 20%` 計算 `expected_death_star_timestamp`（意外早逝時壓上 `death_star_timestamp`），藉此確保每位 NPC 在星歷時間軸上的合理存在時間區間；真實年齡仍嚴守 §3.1 隔離，不主動對未問出年齡的玩家曝光。
 4. **NPC 側欄資訊隔離與寫實風格多頭像 Append-Only 星歷時間軸**
    - **側欄與介面資訊隔離**：在場 NPC 卡片與對外介面嚴禁在玩家未得知前提前曝光隱藏職業（`rpg_class`）、6 維度數值、好感度數值、`surface_persona`、`internal_thought`、人生目標（`life_goal`）、內在人設（`persona_prompt`）、NPC 錢包與背包以及未得知之真實姓名／年齡；僅顯示肉眼第一眼可見之外觀摘要（`appearance_summary`）、種族與外顯狀態標記（同行中／尚未搭話）。未得知姓名的動態 NPC 於側欄僅顯示基於外貌之稱呼（如「角落的銀髮女精靈」）。
    - **統一寫實攝影風格與 R2 星歷時間軸（`npc_avatars`）**：Storing 中世紀世界全站頭像與角色視覺統一採用 **寫實攝影風（Realistic Medieval Photography，以已調校驗證之 ComfyUI 寫實工作流與分層正負向基底為準，既有預設 NPC 基準頭像同步重產對齊風格）**；所有 NPC 頭像（含既有與動態登場 NPC）**統一儲存於 Cloudflare R2 並透過同一套 `npc_avatars` Append-Only（只增不刪）星歷時間軸邏輯解析**（不落容器本地磁碟；雲端備援生圖亦對齊寫實攝影提示詞基底）。
@@ -232,7 +232,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - **Layer 1 ACID 結算、防死鎖與所有權授權邊界**：交由 Layer 1 開啟 TiDB Transaction（雙方同時上鎖依 `(owner_type, owner_id, currency_id)` 字典序執行 `SELECT ... FOR UPDATE` 防死鎖）驗證餘額與物品；**嚴格驗證所有權（玩家發言僅能主動處分 `from_type == "character" && from_id == current_character_id`，絕不可藉由 Prompt Injection 從 NPC 帳戶扣款）**。**僅在「同回合玩家剛付款需找零」或「Layer 2 / NPC 意圖層明確決定主動贈與／交易交付」且經後端規則驗證時**，才允許從 NPC 帳戶原子轉出；因 NPC 錢包對玩家 100% 隱藏，現階段作為不揭露數字的後端狀態池。
    - **餘額／物品不足轉失敗旁白**：驗證失敗時直接 Rollback，**嚴禁跳出系統報錯視窗**，改由系統生成「失敗旁白」（如「你翻遍口袋卻湊不出 50 銅幣」）寫入故事流並交由在場 NPC 順勢反應。
 3. **物品離手後的自主命運生命週期（地點＋放置狀態＋動態 NPC 拾取／搶奪＋終結）**
-   - **具體地點與放置姿態雙層定位**：當物品被丟棄、藏匿或放置於場景（`owner_type = 'location'`）時，必須同時記錄**具體地點（`owner_id = location_id`，如城堡大廳、古戰場、港邊暗巷、荒原）**、**放置狀態（`placement_state`：`on_ground` / `on_surface` / `embedded` / `hidden` / `stored` / `submerged`）**、英文基準細節（`placement_note`）以及**離手星歷時間（`dropped_at_star_timestamp`）**，並寫入 `world_entity_states`（`entity_type = 'item'`）。
+   - **具體地點與放置姿態雙層定位（含完整易主時間軸）**：當物品於 `BOB-22` 進行取得、交易／贈與易主、使用／消耗（`tidb_economy.go` 同步 Append 寫入 `world_entity_states` `entity_type = 'item'`）或被丟棄、藏匿、放置於場景（`owner_type = 'location'`）時，必須同時記錄**具體地點（`owner_id = location_id`，如城堡大廳、古戰場、港邊暗巷、荒原）**、**放置狀態（`placement_state`：`on_ground` / `on_surface` / `embedded` / `hidden` / `stored` / `submerged`）**、英文基準細節（`placement_note`）以及**事件星歷時間（`dropped_at_star_timestamp` / `effective_star_timestamp`）**，寫入 `world_entity_states`（`entity_type = 'item'`）形成完整星歷履歷。
    - **可追蹤物品分級（防膨脹）**：具追蹤價值之實體物品（武器、防具、金塊、具名道具，`is_trackable = true`）走完整星歷時間軸與命運推演；普通消耗品／雜物（`is_trackable = false`）棄置過久自然腐壞消失，不觸發建角。
    - **當場撿回 vs 離場惰性命運推演（Lazy Fate Resolution，0 背景空轉）**：
      - 角色尚未離開或短時間回頭時，若物品尚未被奪走，可直接撿回並追加 `picked_up` 時間紀錄。
@@ -257,7 +257,8 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 2. **小說化排版、雙閱讀樣式、自動分章與玩家自訂章節名**
    - **雙閱讀樣式**：呈現方式比照小說（整合旁白、動作、台詞交錯，**不使用聊天室氣泡**），並提供「**連續下滑閱讀**」與「**擬真書籍翻頁**」兩種閱讀樣式切換。
    - **自動分章與背景標題生成**：分章以「同連續敘事線（`world_id + room_id + character_id`）」為作用域，於地點轉換、明顯星歷時間跨度或重大世界事件時自動切分新章，由背景輕量 AI 生成英文基準章節標題並走 11+ 語系翻譯快取。
-   - **往昔手記與玩家自訂章節名**：既有未分章歷史訊息歸入「**往昔手記（依星歷時間順排）**」；**允許已登入之授權玩家自行修改章節名稱**（屬觀察者維度閱讀標籤，不影響世界觀事實、身份卡鎖死原則或 NPC 認知）。
+   - **往昔手記與玩家本人自訂章節名**：既有未分章歷史訊息歸入「**往昔手記（依星歷時間順排）**」；**僅限已登入且為該章節所屬角色本人（`chapters.character_id` 對應本人帳號）之玩家可修改自己角色的章節名稱**，其他玩家無權修改他人角色之章節（回 `403`），未登入訪客僅可唯讀閱讀（回 `401`）。章節自訂名屬觀察者維度閱讀標籤，不影響世界觀事實、身份卡鎖死原則或 NPC 認知。
+   - **故事書視角範圍（`BOB-21` 定案）**：`BOB-21` 專注「**玩家角色 ＋ NPC 故事書**」（NPC 故事書並整合顯示其初識／關鍵情報節點與在場親歷之場景大事）；物品完整易主／消耗／離場命運時間軸追蹤歸入 `BOB-22`。
 3. **資料結構相容、編年排序與 `no_reply` / 見證者隔離**
    - 保留既有 `chat_messages`（不破壞 ULID 游標分頁與雙引擎壓測 OpenAPI 契約），擴充 `entry_type` / `chapter_id`，並新增 `chapters` 與 `story_participants` 多對多關聯表（含冗餘 `star_timestamp` 與 `participant_role`：`speaker` / `present`）以支援任意角色／NPC 視角檢索而不重複存文。
    - **編年順排**：跨年代共享場景下的 NPC 故事書與章節目錄一律依**星歷編年序（`star_timestamp ASC, message_id ASC`）**組裝與游標分頁。

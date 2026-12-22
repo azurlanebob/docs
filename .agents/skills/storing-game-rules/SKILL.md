@@ -211,6 +211,18 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - **移除 UI 交易／給予彈窗**：所有交易、贈與、消耗與裝備使用皆以純文字輸入完成，保留情感與文學張力（玩家僅可於唯讀個人卡／行囊檢視自身持有資產，不可手動增減，亦不可見 NPC 錢包與背包）。
    - **Layer 1 ACID 結算與所有權防呆**：由 Layer 2 以嚴格 Enum 萃取資產變動，交由 Layer 1 開啟 Transaction（`SELECT ... FOR UPDATE`）驗證餘額與物品；**嚴格驗證所有權（玩家發言絕不可藉由 Prompt Injection 任意從 NPC 帳戶扣款）**。
    - **餘額／物品不足轉失敗旁白**：驗證失敗時直接 Rollback，**嚴禁跳出系統報錯視窗**，改由系統生成「失敗旁白」（如「你翻遍口袋卻湊不出 50 銅幣」）寫入故事流並交由在場 NPC 順勢反應。
+3. **物品離手後的自主命運生命週期（地點＋放置狀態＋動態 NPC 拾取／搶奪＋終結）**
+   - **具體地點與放置姿態雙層定位**：當物品被丟棄、藏匿或放置於場景（`owner_type = 'location'`）時，必須同時記錄**具體地點（`owner_id = location_id`，如城堡大廳、古戰場、港邊暗巷、荒原）**、**放置狀態（`placement_state`：`on_ground` / `on_surface` / `embedded` / `hidden` / `stored` / `submerged`）**、英文基準細節（`placement_note`）以及**離手星歷時間（`dropped_at_star_timestamp`）**，並寫入 `world_entity_states`（`entity_type = 'item'`）。
+   - **可追蹤物品分級（防膨脹）**：具追蹤價值之實體物品（武器、防具、金塊、具名道具，`is_trackable = true`）走完整星歷時間軸與命運推演；普通消耗品／雜物（`is_trackable = false`）棄置過久自然腐壞消失，不觸發建角。
+   - **當場撿回 vs 離場惰性命運推演（Lazy Fate Resolution，0 背景空轉）**：
+     - 角色尚未離開或短時間回頭時，若物品尚未被奪走，可直接撿回並追加 `picked_up` 時間紀錄。
+     - 角色離開後不在背景空轉；待任何玩家重訪該地點、觸發重大區域事件或查詢物件履歷時，依「**經過星歷時間 `ΔT` × 地點屬性（`security_level` 治安、`traffic_level` 人流、`environment_type` 氣候）× 放置狀態（如 `hidden` 大幅降低發現率）× 物品價值**」結算命運：
+       - **荒原／人煙罕至**：無人發現，留在原地但隨時間與環境劣化（`condition_score` 下降、未保養生鏽／風化）。
+       - **治安良好（城堡／酒館）**：易被衛兵、僕人或掌櫃收作失物招領或暫代保管。
+       - **治安不良（暗巷／戰場／匪區）**：當場或短時間內高機率被小偷／拾荒者奪走或撿走。
+   - **小偷／拾取者 100% 必為真實 NPC**：凡發生「當場被小偷搶走」或「離場後被未知人物撿走」，**嚴禁只以空泛旁白帶過**；系統必須指派當地合適之既有 NPC 或**立刻動態建檔 1 位全新 NPC**（完整具備 6 維度性格、異常經歷、寫實頭像與認知表），將物品所有權轉移給該 NPC（`owner_type = 'npc'`）：
+     - 若該 NPC 留作自用（如冒險者、鐵匠、衛兵），會定期保養使品況提升，未來玩家遇見他時可認出該物品。
+     - 若該 NPC 銷贓、拆解或送爐熔毀，則寫入 `destroyed / melted` 與 `terminated_star_timestamp`，**該物品的時間軸正式終結**（後續時間點不可再憑空出現，較早時間點亦受世界規則因果阻擋保護）。
 
 ---
 

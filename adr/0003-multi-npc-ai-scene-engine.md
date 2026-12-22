@@ -12,12 +12,13 @@
 
 ## 決策 (Decisions)
 
-### 1. 資料模型設計（TiDB：結構化 + 原生 Vector Search）
-採用 5 張核心表，兼顧多 NPC 動態進出與長期記憶檢索：
-- `npcs`：角色設定（`id`, `name`, `persona_prompt`, `speaking_style`, `avatar_url` [R2]）。
-- `rooms`：房間與即時環境狀態（`id`, `title`, `location`, `weather`, `time_of_day`, `atmosphere`, `scene_context`）。
-- `room_npcs`：多對多關聯表（`room_id`, `npc_id`, `is_active`, `mood`），支援隨時邀請/移出多個 NPC。
-- `chat_messages`：對話與旁白紀錄（`id` [ULID/Snowflake], `room_id`, `sender_type` [`user` | `npc` | `narrator`], `sender_id`, `sender_name`, `content`, `attachment_url`, `scene_snapshot` [JSON], `created_at`），複合索引 `(room_id, id)` 游標分頁。
+### 1. 資料模型設計（TiDB：結構化 + 原生 Vector Search + `world_id` 多租戶）
+採用 `worlds` 世界包配置表結合既有核心業務表，並於各核心表加入 `world_id`（預設 `world_medieval`）複合索引（完整 `WorldPack` 解耦決策見 [ADR-0004](./0004-stateless-worldpack-multi-tenant.md)）：
+- `worlds`：無狀態多題材設定（`id`, `genre_rules`, `calendar_config`, `races`, `occupation_baselines`, `starting_character_policy`, `visual_pipeline`）。
+- `npcs`：角色設定（`id`, `world_id`, `name`, `persona_prompt`, `speaking_style`, `personality_profile` [6 維度], `avatar_url` [R2]）。
+- `rooms`：房間與即時環境狀態（`id`, `world_id`, `title`, `location`, `weather`, `time_of_day`, `atmosphere`, `scene_context`）。
+- `room_npcs`：多對多關聯表（`room_id`, `world_id`, `npc_id`, `is_active`, `mood`），支援隨時邀請/移出多個 NPC。
+- `chat_messages`：對話與旁白紀錄（`id` [ULID/Snowflake], `world_id`, `room_id`, `sender_type` [`user` | `npc` | `narrator`], `sender_id`, `sender_name`, `content`, `attachment_url`, `scene_snapshot` [JSON], `created_at`），複合索引 `(room_id, id)` 游標分頁。
 - `npc_memories`：長期劇情記憶 + TiDB `VECTOR` 欄位（無需另架獨立向量資料庫）。
 
 ### 2. Scene Director（場景導演調度器，運行於 `go-chat`）

@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: azurlanebob Chat & Hot-Path API Contract
-  version: 0.1.0
+  version: 0.2.0
   description: >
     Shared OpenAPI 3.1 contract for the Chat Hot-Path dual-engine benchmark
-    implemented identically by both Laravel (Swoole/Octane) and Go (go-chat).
+    and WorldPack multi-tenant world configuration implemented across
+    Laravel (Swoole/Octane) and Go (go-chat).
 servers:
   - url: https://api.azurlane.uk
     description: Production / Edge Gateway via Cloudflare Tunnel
@@ -34,6 +35,103 @@ paths:
                   timestamp:
                     type: string
                     format: date-time
+
+  /v1/worlds:
+    get:
+      summary: List public WorldPack metadata
+      description: >
+        Returns public world summaries and client-facing configuration for character creation
+        (omits internal AI prompts, guardrails, and negative image prompts).
+      operationId: listWorlds
+      parameters:
+        - name: include_inactive
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: List of public worlds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WorldPublic"
+
+  /v1/worlds/{worldId}:
+    get:
+      summary: Get public WorldPack details for a single world
+      operationId: getWorld
+      parameters:
+        - name: worldId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: world_medieval
+      responses:
+        "200":
+          description: Public world projection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WorldPublic"
+        "404":
+          description: World not found
+
+  /v1/internal/worlds/{worldId}:
+    get:
+      summary: Fetch full WorldPack specification (internal service token required)
+      operationId: getInternalWorldPack
+      parameters:
+        - name: worldId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Full internal WorldPack including prompts, guardrails, and visual pipeline
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+        "401":
+          description: Missing or invalid internal service token
+    put:
+      summary: Upsert full WorldPack and invalidate Redis cache (internal service token required)
+      operationId: upsertInternalWorldPack
+      parameters:
+        - name: worldId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Updated WorldPack saved and cache invalidated
+        "401":
+          description: Missing or invalid internal service token
 
   /v1/rooms/{roomId}/messages:
     get:
@@ -119,6 +217,10 @@ components:
       type: object
       description: Dynamic scene context captured when a message or narration was generated
       properties:
+        world_id:
+          type: string
+          default: world_medieval
+          example: world_medieval
         location:
           type: string
           example: 港邊酒館
@@ -144,6 +246,9 @@ components:
         id:
           type: string
           description: Lexicographically sortable Snowflake ID or ULID
+        world_id:
+          type: string
+          default: world_medieval
         room_id:
           type: string
         sender_type:
@@ -334,3 +439,60 @@ components:
         created_at:
           type: string
           format: date-time
+
+    WorldPublic:
+      type: object
+      description: Client-safe public projection of a WorldPack (omits internal AI prompts and guardrails)
+      required: [id, name, display_name, slug, genre, default_locale, default_room_id]
+      properties:
+        id:
+          type: string
+          example: world_medieval
+        name:
+          type: string
+        display_name:
+          type: string
+        slug:
+          type: string
+        genre:
+          type: string
+          example: medieval_fantasy
+        description:
+          type: string
+        is_active:
+          type: boolean
+        default_locale:
+          type: string
+          default: en
+        default_actor_label:
+          type: string
+        default_actor_label_en:
+          type: string
+        default_origin_label:
+          type: string
+        default_origin_label_en:
+          type: string
+        default_room_id:
+          type: string
+        calendar_config:
+          type: object
+        races:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              translations:
+                type: object
+                additionalProperties:
+                  type: string
+              public_description:
+                type: string
+        starting_character_policy:
+          type: object
+        visual_style_label:
+          type: string
+          example: Realistic Medieval Photography

@@ -175,14 +175,18 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 7. AI 模型算力路由、混合備援與除錯日誌原則
 
+*(演進來源：`BOB-20` 討論定案)*
+
 - **文字推論統一自動備援鏈（含世界 GM 與 NPC 對話）**：
   - 優先順序為：**Groq（#1）➔ OpenRouter（#2）➔ 選配雲端免費 Provider ➔ 本地 Windows 11 Ollama（`qwen3:14b`，末位備援）**。
   - 額度／Token 耗盡（HTTP `429` / `402`）或 `5xx`/逾時時自動進入冷卻並無縫切換下一節點（非串流 JSON 呼叫可當下重試切換不中斷流程）；100% 保留給遊戲核心引擎，Linear 需求討論與開發仍由 Antigravity 親自處理。
+  - 本地 `OllamaProvider` 預設參數 `think: false`（僅複雜 Layer 2 編舞／時間軸因果重算按需開啟 `think: true` 並剝除殘留 `<think>` 標籤）、結構化結算 `temperature: 0`，單次 HTTP 逾時預設 **`120s–150s`**。
 - **產圖引擎與 16GB VRAM 互斥排程**：
   - 本地 Windows 11 ComfyUI（寫實攝影風）作為主要生圖引擎，離線或逾時自動降級回 Cloudflare Workers AI 或預設佔位圖；產出結果一律直傳 Cloudflare R2（不依賴容器本地硬碟）。
-  - 由於本地 16GB VRAM 無法同時常駐 `qwen3:14b` 與 ComfyUI SDXL，統一透過 **Redis Sentinel 分散式單工鎖（`concurrency = 1`）** 協調，並嚴格執行**雙向顯存卸載**（Ollama 切換前送 `keep_alive: 0`，ComfyUI 完成抓圖後呼叫 `POST /free` 釋放顯存）。
+  - 由於本地 16GB VRAM 無法同時常駐 `qwen3:14b` 與 ComfyUI SDXL，統一透過 **Redis Sentinel 分散式單工鎖（`concurrency = 1`，鎖 Key `lock:gpu:win11` 附 TTL 與續約）** 協調，並嚴格執行**雙向顯存卸載**（Ollama 切換前送 `keep_alive: 0`，ComfyUI 完成抓圖或失敗降級前呼叫 `POST /free` 釋放顯存）。
+  - **寬容等待窗口與伺服器端防連點**：搶鎖＋本地推論總上限預設 **`180s`**（涵蓋 ComfyUI 卸載後重新載入 `qwen3:14b`）；後端對同 `(room_id, character_id)` 維護回合進行中護欄並發送 `turn.status`（`thinking` / `waiting_gpu` / `idle`），防止重複請求打亂對話時序。
 - **LLM 除錯黑盒子紀錄（`llm_logs`）**：
-  - 僅供工程除錯回放 Prompt／Raw JSON 與耗時觀測，不影響玩法亦不對玩家顯示；**嚴格保留 7 天自動清理**，避免耗盡 TiDB 免費儲存空間。
+  - 僅供工程除錯回放 Prompt／Raw JSON 與耗時觀測，不影響玩法亦不對玩家顯示；**嚴格保留 7 天自動清理**（每日批次刪除），並對超長欄位安全截斷，避免耗盡 TiDB 免費儲存空間。
 
 ---
 
@@ -209,6 +213,9 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
      1. **頂部場景列（`.scene-banner`）精簡標記**：地點處於一般完好狀態時不額外加字；僅非預設狀態於 `📍 地點名` 旁以自然語彙括號標註（依語系翻譯，如 `📍 港邊酒館（焦黑廢墟）`、`（重建中）`）。
      2. **左側「當前章節」卡片（`.chapter-card`）「現場見聞」區塊**：頂部嵌入 `<= T` 對應狀態之 `16:10` 寫實場景橫幅縮圖（`location_visuals`）、顯示 1 句依當前語系投影的公開現況摘要，以及 `<= T` 公開可見（非 `hidden`）的地上物件膠囊（最多 3–5 筆，100% 隱藏 `hidden` 物件與未來時間線資料）。
      3. **中央故事流旁白（`.msg-narrator`）**：踏入異動地點或敘事衝突時由旁白自然帶出景象與細節。
+6. **回合等待動圖與防過度操作鎖定（`BOB-20` 定案）**
+   - 玩家送出發言或觸發場景／時間操作後、於首段文字串流抵達前，對話流底部應顯示**中世紀奇幻風格 SVG/CSS 動態等待狀態卡**（搭配 11 語系零出戲敘事文案，嚴禁出現 `Ollama`、`VRAM`、`Redis` 等工程詞彙；進入 `waiting_gpu` 或等候較久時切換為安撫性敘事提示）。背景生成場景實景圖或 NPC 頭像時僅於對應縮圖框顯示微光動效，不阻擋聊天主視窗。
+   - **回合鎖定與安全保底**：回合忙碌期間（`isTurnBusy`）鎖定會引發時序衝突的操作（送出訊息、Enter 送出、切換角色、右側天氣／時間推進／時辰／自訂移動、模糊時間確認卡連點），同時保留自由捲動對話紀錄與檢視左側唯讀身份卡／行囊／NPC 列表；除依後端 `turn.status: "idle"` 與斷線事件即時解鎖外，前端設 **`200s` 保底超時解鎖**，確保極端網路異常下按鈕不致永久鎖死。
 
 ---
 

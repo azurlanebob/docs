@@ -149,11 +149,12 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - 所有身分卡異動、NPC 認知紀錄與場景玩家痕跡，**一律必須記錄確切的星歷時間點**（並以可比較的 Canonical 星歷時間戳記排序）。
    - **因果隔離（禁止未來劇透）**：當角色處於星歷時間點 `T` 時，NPC 與場景僅能檢索及提及發生於 `star_time <= T` 的過往玩家痕跡與 `npc_character_knowledge`，絕不向較早時間線的角色洩漏未來時間線事件。
    - **事後痕跡與傳聞承接**：當玩家 B 於較晚的星歷時間點（`T_B >= T_A`）經過同一地點或遇見同一位 NPC 時，NPC 可依當時（`T_A`）的星歷記憶自然提起玩家 A 留下的事蹟與痕跡，確保多玩家共享世界的故事線流暢連貫。
-6. **世界物件時間軸、先到先得與世界規則因果阻擋（Entity State Timeline & Causality Guard）**
-   - **萬物皆有時間與狀態**：所有追蹤中之世界實體（地點建築 `location`、重要場景物件 `object`、關鍵勢力／NPC 狀態）皆以 **Append-Only 時間軸（`world_entity_states`）** 記錄 `status`、`prerequisite_status`、`state_payload` 與 `effective_star_timestamp`。
-   - **先到先得（First-Write-Wins）與較晚時間重建**：若玩家 A 先在時間點 `T_A`（例如今天）寫下「燒毀港邊酒館（`ruins`）」，則其他玩家於同時間或更晚時間點（`T_B >= T_A`）不可憑空捏造與既定狀態矛盾的故事（例如聲稱酒館此刻生意興隆），系統應依既定狀態回覆（酒館目前是一片焦黑廢墟）；但允許玩家在**更晚的時間點（`T_C > T_A`）**透過故事推進重建（`rebuilding` ➔ `rebuilt`），寫下新篇章。
-   - **較早時間點悖論防禦（世界規則自然阻擋，不可反抗）**：玩家 A 在今天（`T_A`）燒毀酒館，即代表昨天（`T_B < T_A`）酒館必然完好存在（`prerequisite_status = intact`）。若玩家 B 於昨天企圖搶先燒毀酒館，Layer 1 偵測到未來既有事件依賴該前提後拒絕寫入並觸發 `causality_intervention`，由 Layer 3 依當前 `WorldPack` 世界觀生成**完全沉浸、無法反抗的世界規則阻擋事件**（例如突降傾盆大雨澆熄火把、巡邏衛兵及時制止、木頭受潮點不著），絕不跳出系統錯誤視窗。
-   - **重大事件 NPC 惰性目標重算（Lazy Evaluation）**：重大世界狀態變更落盤後，系統非同步觸發一次輕量 AI 更新受影響 NPC 的駐留地點與短期目標（如酒館老闆娘改為「籌錢重建／懸賞縱火犯」）；平時不在背景空轉。
+6. **世界物件時間軸、場景圖片時間軸、先到先得與世界規則因果阻擋（`BOB-18` 定案）**
+   - **萬物皆有時間與狀態（`locations` ＋ `world_entity_states`）**：建立 `locations`（含 `world_id`、`region_id`、`canonical_name`、`translations JSON`、`aliases JSON`、`security_level`、`traffic_level`、`environment_type`、`default_status`、`is_dynamic`）與統一 Location Resolver 支援動態探索新地點；所有追蹤中之世界實體（`location` / `object` / `item` / `npc` / `faction`）以 **Append-Only 時間軸（`world_entity_states`）** 記錄 `status`、`prerequisite_status`、`state_payload`、雙語摘要（`summary_en` / `summary_original` / `source_locale`）、`is_major_event` 與 `effective_star_timestamp`（查無 `<= T` 紀錄時一律視為基準狀態如 `intact`）。
+   - **先到先得（First-Write-Wins）、TiDB 併發行鎖與較晚時間重建**：Transaction 內先對對應父列／實體鎖列執行 `SELECT ... FOR UPDATE` 確保同時間線首次寫入嚴格「先到先得」。若玩家 A 先在時間點 `T_A`（例如今天）寫下「燒毀港邊酒館（`ruins`）」，則其他玩家於同時間或更晚時間點（`T_B >= T_A`）不可憑空捏造與既定狀態矛盾的故事（例如聲稱酒館此刻生意興隆），入場與純聊天亦載入 `<= T` 實體狀態注入 `FactNotes` 與 `SceneSnapshot`，讓 GM／NPC 依既定事實反應；但允許玩家在**更晚的時間點（`T_C > T_A`）**透過故事推進重建（`ruins` ➔ `rebuilding` ➔ `rebuilt`）。
+   - **較早時間點悖論防禦（世界規則自然阻擋，不可反抗）**：玩家 A 在今天（`T_A`）燒毀酒館，即代表昨天（`T_B < T_A`）酒館必然完好存在（`prerequisite_status = intact`）。若玩家 B 於昨天企圖搶先破壞未來依賴前提，Layer 1 偵測未來依賴衝突後拒絕寫入並觸發 `causality_intervention`（確保 `AllowedBeats` 至少保留 `narrator` 不被吞掉），由 Layer 3 依當前 `WorldPack` 世界觀生成**完全沉浸、無法反抗的世界規則阻擋事件**（例如突降傾盆大雨澆熄火把、巡邏衛兵及時制止、木頭受潮點不著），絕不跳出系統錯誤視窗。
+   - **重大事件 NPC 惰性目標重算（時間軸隔離，嚴禁覆寫主表）**：重大世界狀態變更落盤後，系統於 Layer 4 非同步觸發輕量 AI 更新受影響駐點 NPC 的 `short_term_goal` 與暫時駐留地點；**嚴禁直接覆寫 `npcs.short_term_goal`（避免劇透給停留在較早星歷的玩家）**，必須寫入 `world_entity_states`（`entity_type = 'npc'`、`effective_star_timestamp = T_event`），由 `go-chat` 依角色當前星歷 `<= T` 動態解析並維持側欄完全隱藏。
+   - **場景實景圖片時間軸（`location_visuals`，比照 `npc_avatars` 模式）**：建立 `location_visuals` Append-Only 星歷時間軸表（`world_id`、`location_id`、`entity_state_id`、`status`、`visual_seed`、`image_url` 存 Cloudflare R2、`visual_prompt`、`effective_star_timestamp`、`source_message_id`），以固定 `visual_seed` 鎖定同地點建築格局與視角（確保「完好酒館」與「焦黑廢墟」維持同一棟建築），並嚴守 `effective_star_timestamp <= T` 因果隔離。沿用 Redis 單工 VRAM 鎖（`concurrency = 1`）與 `ComfyUI (1216×832 寫實攝影風) → Cloudflare Workers AI` 降級；**僅於首次進入無基準圖地點或發生重大視覺狀態變遷（如 `intact` ➔ `ruins` / `rebuilt`）時才背景生成**，一般純聊天與微小天氣變化不重產。
 
 ---
 
@@ -203,6 +204,11 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - 錯誤訊息、空狀態、確認視窗與載入提示皆以「冒險者公會／旅人日誌」的世界觀口吻撰寫，避免冰冷的技術報錯字樣讓玩家出戲。
 4. **開發者／作品集輔助資訊與遊戲沉浸區隔離**
    - 如即時 AI 引擎狀態、雙引擎歷史壓測等屬技術展示需求的功能，應保持低調收合或置於輔助區塊，絕不把內部技術術語混入遊戲設定選單與故事敘事流程中。
+5. **世界公開狀態摘要與場景圖呈現（預設靜默、有變動／有線索才顯示）**
+   - 嚴禁於前端暴露 `intact`、`ruins`、`world_entity_states`、`hidden` 等工程欄位或系統警告彈窗，改採三處整合沉浸呈現：
+     1. **頂部場景列（`.scene-banner`）精簡標記**：地點處於一般完好狀態時不額外加字；僅非預設狀態於 `📍 地點名` 旁以自然語彙括號標註（依語系翻譯，如 `📍 港邊酒館（焦黑廢墟）`、`（重建中）`）。
+     2. **左側「當前章節」卡片（`.chapter-card`）「現場見聞」區塊**：頂部嵌入 `<= T` 對應狀態之 `16:10` 寫實場景橫幅縮圖（`location_visuals`）、顯示 1 句依當前語系投影的公開現況摘要，以及 `<= T` 公開可見（非 `hidden`）的地上物件膠囊（最多 3–5 筆，100% 隱藏 `hidden` 物件與未來時間線資料）。
+     3. **中央故事流旁白（`.msg-narrator`）**：踏入異動地點或敘事衝突時由旁白自然帶出景象與細節。
 
 ---
 

@@ -133,6 +133,94 @@ paths:
         "401":
           description: Missing or invalid internal service token
 
+  /v1/worlds/{worldId}/locations:
+    get:
+      summary: List public locations in a WorldPack
+      operationId: listWorldLocations
+      parameters:
+        - name: worldId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: world_medieval
+      responses:
+        "200":
+          description: List of world locations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WorldLocation"
+
+  /v1/locations/{locationId}/state:
+    get:
+      summary: Get causality-filtered location state, visual URL, and visible objects
+      operationId: getLocationState
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: loc-harbor-tavern
+        - name: world_id
+          in: query
+          required: false
+          schema:
+            type: string
+            default: world_medieval
+        - name: as_of_star_timestamp
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: locale
+          in: query
+          required: false
+          schema:
+            type: string
+            default: en
+      responses:
+        "200":
+          description: Causality-safe location public projection as of Star Calendar timestamp T
+        "404":
+          description: Location not found
+
+  /v1/locations/{locationId}/visuals:
+    get:
+      summary: List append-only location visual timeline filtered by Star Calendar causality
+      operationId: listLocationVisuals
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: world_id
+          in: query
+          required: false
+          schema:
+            type: string
+            default: world_medieval
+        - name: as_of_star_timestamp
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+      responses:
+        "200":
+          description: Causality-filtered location visuals (without visual_prompt)
+
   /v1/rooms/{roomId}/messages:
     get:
       summary: Fetch chat room messages via cursor pagination (Hot-Path Benchmark API)
@@ -221,9 +309,27 @@ components:
           type: string
           default: world_medieval
           example: world_medieval
+        location_id:
+          type: string
+          example: loc-harbor-tavern
         location:
           type: string
           example: 港邊酒館
+        location_status:
+          type: string
+          example: ruins
+        location_status_label:
+          type: string
+          example: 焦黑廢墟
+        location_summary:
+          type: string
+        location_visual_url:
+          type: string
+          format: uri
+        visible_objects:
+          type: array
+          items:
+            $ref: "#/components/schemas/VisibleLocationObject"
         weather:
           type: string
           example: 微風轉涼
@@ -238,6 +344,63 @@ components:
           additionalProperties:
             type: string
           description: Optional localized display names for custom scene locations
+
+    VisibleLocationObject:
+      type: object
+      required: [id, entity_type, name, status]
+      properties:
+        id:
+          type: string
+        entity_type:
+          type: string
+          enum: [item, object]
+        name:
+          type: string
+        translations:
+          type: object
+          additionalProperties:
+            type: string
+        status:
+          type: string
+        placement_state:
+          type: string
+        effective_star_timestamp:
+          type: integer
+          format: int64
+
+    WorldLocation:
+      type: object
+      required: [id, world_id, canonical_name, name, security_level, traffic_level, environment_type]
+      properties:
+        id:
+          type: string
+        world_id:
+          type: string
+        region_id:
+          type:
+            - string
+            - "null"
+        canonical_name:
+          type: string
+        name:
+          type: string
+        translations:
+          type: object
+          additionalProperties:
+            type: string
+        security_level:
+          type: string
+          enum: [safe, normal, dangerous]
+        traffic_level:
+          type: string
+          enum: [high, medium, low]
+        environment_type:
+          type: string
+          enum: [indoor, outdoor_mild, harsh]
+        default_status:
+          type: string
+        is_dynamic:
+          type: boolean
 
     Message:
       type: object

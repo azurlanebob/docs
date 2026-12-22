@@ -6,7 +6,7 @@
 
 ## 系統定位
 
-結合 **AI-Native GitOps 自動化研發流水線** 與 **高併發即時通訊聊天室** 的雲原生微服務架構作品集：
+結合 **AI-Native GitOps 自動化研發流水線** 與 **無狀態多題材多 NPC 動態世界角色扮演聊天室**（`WorldPack` + `world_id` 多租戶架構，預設中世紀奇幻世界 `world_medieval` / Storing）的雲原生微服務架構作品集：
 
 1. **80% 真實微服務分工**：
    - **Laravel + Swoole (Octane)** 負責核心業務中台（會員認證、權限、群組管理、Cloudflare R2 簽名上傳與複雜商業邏輯）。
@@ -82,7 +82,7 @@ flowchart TB
 ```text
 .
 ├── .agents/          # AI Agent 全局規則與 Skills (AGENTS.md + skills/)
-├── adr/              # Architecture Decision Records (架構決策紀錄)
+├── adr/              # Architecture Decision Records (架構決策紀錄，含 ADR-0004 WorldPack 多題材解耦)
 ├── specs/            # OpenAPI 3.1 契約規格 (前後端與雙語言唯一真相來源)
 └── benchmarks/       # k6 容器化壓測腳本與 Laravel Swoole vs Go 效能報告
 ```

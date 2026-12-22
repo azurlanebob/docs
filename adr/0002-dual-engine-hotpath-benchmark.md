@@ -24,6 +24,10 @@
   - **Go 版**：置於 `go-chat` 內，直接複用同一套 TiDB / Redis 倉儲層。
 - 兩者嚴格實作 `specs/openapi.yaml` 相同契約，通過同一套 Contract Tests。
 - 在 K8s 內賦予相同 CPU / Memory Limit，透過 `k6` 壓測與 **New Relic APM** 產出客觀效能對照報告，並演練灰度切流。
+- **前端透明權重分流與靜默故障轉移（`BOB-23`）**：
+  - 依 `SKILL.md §8` 深度沉浸式 UI 原則，移除玩家介面之「熱點歷史引擎」切換選單與 `engine / cache_hit` 技術指標（僅在 `?debug=1` 開發者檢視列低調呈現）。
+  - `vue-web` 進入角色故事線時自動載入最新 `50` 筆訊息並以游標續載（`before_id`）；透過 `VITE_HOTPATH_GO_WEIGHT`（預設 `0.8`）自動將讀請求依權重分流至 `go-chat` 或 `laravel-api`，單引擎逾時或 `5xx` 時靜默自動改打另一引擎備援。
+  - `GET /v1/rooms/{roomId}/messages` 支援選填 `character_id` 參數隔離多角色平行故事線與 Redis 熱快取，搭配單一 WebSocket 多工訂閱（`character.subscribe`）支援多角色常駐分頁零重載切換與背景串流接收。
 
 ## 後果 (Consequences)
 

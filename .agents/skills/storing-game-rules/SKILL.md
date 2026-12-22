@@ -208,17 +208,19 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 9. 多題材經濟、多幣別錢包與純文字交易鐵則
 
-*(核心設計：多幣別自動找零 ＋ 金塊實體道具 ＋ 純文字 ACID 結算 ＋ 預留未來裝備數值)*
+*(演進來源：`BOB-17` 定案；核心設計：多幣別自動找零 ＋ 金塊實體道具 ＋ 純文字 ACID 結算 ＋ 預留未來裝備數值)*
 
 1. **多幣別帳本（`currencies` / `wallets`）與實體物品（`item_templates` / `inventories`）雙軌切分**
-   - **世界貨幣定義（`currencies`）**：綁定 `world_id` 自由定義該世界之 0～N 種流通幣制（支援多王國貨幣、星際信用點；無貨幣世界可完全留空不啟用）。
+   - **世界貨幣定義（`currencies`）**：綁定 `world_id` 自由定義該世界之 0～N 種流通幣制（`denominations JSON` 定義階級與多語系標籤，支援多王國貨幣、星際信用點；無貨幣世界可完全留空不啟用）。
    - **Storing 中世紀貨幣與物價錨點**：以「**酒館一餐 = 10 銅幣**」為錨點，採百進位：`1 銅幣 = 1`、`1 銀幣 = 100 銅`、`1 金幣 = 10,000 銅（100 銀）`。
-   - **通用錢包（`wallets`）**：採複合鍵 `(world_id, owner_type, owner_id, currency_id)` 存最小單位 `BIGINT`（玩家角色與 NPC 共用經濟系統），花費同幣制貨幣時自動進位與找零。
+   - **通用錢包（`wallets`）與多王國幣制隔離**：採 `id (CHAR(26) ULID)` 為主鍵與複合唯一鍵 `UNIQUE(world_id, owner_type, owner_id, currency_id)` 存最小單位 `BIGINT`（玩家角色與 NPC 共用經濟系統），花費同幣制貨幣時自動進位與找零；跨王國不同 `currency_id` 採獨立餘額列，**預設不跨幣別自動匯兌扣款**（除非劇情於錢莊／商人進行兌換結算）。
+   - **起始資金與單一真源（Single Source of Truth）**：世界預設起始零用錢外置於 `WorldPack.starting_character_policy`（中世紀旅人預設 `50` 銅幣，足以應付酒館點餐消費）；白名單創角選中之 `visible_equipment` 同步寫入 `inventories`（壓上 `starting_star_timestamp`），既有人物與預設 NPC 資產亦做冪等種子回填。**`inventories` 為手持與穿戴物品的 Single Source of Truth**，角色唯讀 API 聚合回傳行囊與持有狀態，不與 `visibility_profile` / `identity_card` JSON 產生雙寫不一致。
    - **金塊（`gold_bar`，官方估值 `1,000,000` 銅幣）必為實體道具**：高面額金塊、銀票、寶石與所有武器／道具一律存於 `inventories`，不參與錢包自動找零（避免偏遠小店找零出戲，並天然製造露白搶劫／兌現等劇情鉤子）。
-   - **物品與未來裝備數值預留**：`item_templates` 預留 `rarity_tier` 與 `base_stats JSON`；`inventories` 支援 `owner_type`（`character` / `npc` / `location`）、動態敘事物品（`template_id = NULL` ＋英文基準名與 11+ 語系翻譯）、`item_status`、`instance_stats JSON` 與 `acquired_star_timestamp`。
-2. **純文字沉浸交易、防注入與失敗轉旁白**
-   - **移除 UI 交易／給予彈窗**：所有交易、贈與、消耗與裝備使用皆以純文字輸入完成，保留情感與文學張力（玩家僅可於唯讀個人卡／行囊檢視自身持有資產，不可手動增減，亦不可見 NPC 錢包與背包）。
-   - **Layer 1 ACID 結算與所有權防呆**：由 Layer 2 以嚴格 Enum 萃取資產變動，交由 Layer 1 開啟 Transaction（`SELECT ... FOR UPDATE`）驗證餘額與物品；**嚴格驗證所有權（玩家發言絕不可藉由 Prompt Injection 任意從 NPC 帳戶扣款）**。
+   - **物品、11 語系與未來裝備數值預留**：`item_templates` 含英文基準 `canonical_name` 與 `translations JSON`，並預留 `rarity_tier` 與 `base_stats JSON`；`inventories` 支援 `owner_type`（`character` / `npc` / `location`）、動態敘事物品（`template_id = NULL` ＋英文基準 `custom_name` 與原文／語系翻譯快取）、`item_status`、`instance_stats JSON` 與 `acquired_star_timestamp`。
+2. **純文字沉浸交易、防注入授權邊界與失敗轉旁白**
+   - **移除 UI 交易／給予彈窗**：所有交易、贈與、消耗與裝備使用皆以純文字輸入完成，保留情感與文學張力（玩家僅可於唯讀個人卡／行囊檢視自身持有資產，不可手動增減，亦嚴禁對玩家顯示 NPC 錢包與背包）。結算成功後透過 WebSocket 僅向本人角色推播資產更新事件（如 `assets_updated`），即時刷新左側唯讀面板。
+   - **Layer 2 兩段式經濟指令萃取**：沿用 `AssetOpType` Enum（`none` / `transfer_currency` / `give_item` / `use_item` / `drop_item` / `pick_up_item`，消耗／使用／穿戴統一走 `use_item`）；`intent_type == asset_action` 時由輕量 JSON Extractor 萃取金額、物品、對象與情感標籤。
+   - **Layer 1 ACID 結算、防死鎖與所有權授權邊界**：交由 Layer 1 開啟 TiDB Transaction（雙方同時上鎖依 `(owner_type, owner_id, currency_id)` 字典序執行 `SELECT ... FOR UPDATE` 防死鎖）驗證餘額與物品；**嚴格驗證所有權（玩家發言僅能主動處分 `from_type == "character" && from_id == current_character_id`，絕不可藉由 Prompt Injection 從 NPC 帳戶扣款）**。**僅在「同回合玩家剛付款需找零」或「Layer 2 / NPC 意圖層明確決定主動贈與／交易交付」且經後端規則驗證時**，才允許從 NPC 帳戶原子轉出；因 NPC 錢包對玩家 100% 隱藏，現階段作為不揭露數字的後端狀態池。
    - **餘額／物品不足轉失敗旁白**：驗證失敗時直接 Rollback，**嚴禁跳出系統報錯視窗**，改由系統生成「失敗旁白」（如「你翻遍口袋卻湊不出 50 銅幣」）寫入故事流並交由在場 NPC 順勢反應。
 3. **物品離手後的自主命運生命週期（地點＋放置狀態＋動態 NPC 拾取／搶奪＋終結）**
    - **具體地點與放置姿態雙層定位**：當物品被丟棄、藏匿或放置於場景（`owner_type = 'location'`）時，必須同時記錄**具體地點（`owner_id = location_id`，如城堡大廳、古戰場、港邊暗巷、荒原）**、**放置狀態（`placement_state`：`on_ground` / `on_surface` / `embedded` / `hidden` / `stored` / `submerged`）**、英文基準細節（`placement_note`）以及**離手星歷時間（`dropped_at_star_timestamp`）**，並寫入 `world_entity_states`（`entity_type = 'item'`）。

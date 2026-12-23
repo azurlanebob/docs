@@ -102,7 +102,9 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 4. **NPC 側欄資訊隔離與寫實風格多頭像 Append-Only 星歷時間軸**
    - **側欄與介面資訊隔離**：在場 NPC 卡片與對外介面嚴禁在玩家未得知前提前曝光隱藏職業（`rpg_class`）、6 維度數值、好感度數值、`surface_persona`、`internal_thought`、人生目標（`life_goal`）、內在人設（`persona_prompt`）、NPC 錢包與背包以及未得知之真實姓名／年齡；僅顯示肉眼第一眼可見之外觀摘要（`appearance_summary`）、種族與外顯狀態標記（同行中／尚未搭話）。已公開或具稱謂之 NPC 優先依後端下發的 `translations[locale]`（查無再 fallback）顯示本地化名稱；未得知姓名的動態 NPC 於側欄僅顯示基於外貌之稱呼（如「角落的銀髮女精靈」）。
    - **統一寫實攝影風格與 R2 星歷時間軸（`npc_avatars`）**：Storing 中世紀世界全站頭像與角色視覺統一採用 **寫實攝影風（Realistic Medieval Photography，以已調校驗證之 ComfyUI 寫實工作流與分層正負向基底為準，既有預設 NPC 基準頭像同步重產對齊風格）**；所有 NPC 頭像（含既有與動態登場 NPC）**統一儲存於 Cloudflare R2 並透過同一套 `npc_avatars` Append-Only（只增不刪）星歷時間軸邏輯解析**（不落容器本地磁碟；雲端備援生圖亦對齊寫實攝影提示詞基底）。
-   - **純外顯生圖與一致基底約束**：頭像生圖 Prompt 僅納入肉眼第一眼可見之公開特徵（種族、體形、性別、髮色／膚色／神情、服飾風格與外顯裝備／傷疤），嚴禁寫入未公開姓名、真實年齡、隱藏職業或秘密背景，並過濾 `camera`/`lens`/`DSLR` 等器材字眼；並為每位 NPC 記錄不可變的核心英文外貌基底與固定種子（`appearance_seed_prompt` / `visual_seed`），確保換裝或受傷演變時維持角色性別、種族、膚色與核心輪廓一致，避免極端跳變。
+   - **純外顯生圖、不可變身體基底與可變穿著分離約束**：頭像生圖 Prompt 僅納入肉眼第一眼可見之公開特徵，嚴禁寫入未公開姓名、真實年齡、隱藏職業或秘密背景，並過濾 `camera`/`lens`/`DSLR` 等器材字眼；並嚴格切分兩層外顯資料：
+     - **`npcs.appearance_seed_prompt`（不可變先天／永久身體特徵）**：僅記錄性別、種族、身高體格、膚色、五官輪廓、髮色髮型、瞳色與永久傷疤／胎記／紋身（搭配固定 `visual_seed` 鎖定角色本體）；**嚴禁寫入衣服、鎧甲、斗篷等可變穿著或隨身武器／裝備**。
+     - **`npc_avatars.appearance_delta`（當下可變穿著、裝備與即時外顯狀態）**：初登場與後續換裝／增減裝備／受傷時，皆將當下的穿著（含未著衣／部落裝扮）、隨身武器與神情忠實寫入 `appearance_delta`（嚴禁 LLM 腦補未提及的鎧甲或服飾），生圖時由 `base_positive + appearance_seed_prompt + appearance_delta` 組合，確保角色換裝或卸甲時不與舊穿著衝突。
    - **觸發時機與防呆（每回合背景檢查＋單 Worker 序列接力）**：僅於初登場（尚無頭像）或劇情明確發生持續性外顯變化（換裝、增減武器裝備、留下傷疤等）時非同步背景生成並追加紀錄；採「每回合背景檢查＋單 Worker 並發數 1 序列接力」排程，避免並發打爆 VRAM 與生圖配額。同回合若動態建檔多位新 NPC（單回合最多 3 位），依序補產每位初登場頭像並逐張廣播；既有 NPC 之劇情外顯變化重產每回合最多觸發 1 次；若因額度上限或暫時異常導致新 NPC 仍為 0 張頭像，於後續回合檢查時自動惰性補齊（押上初始登場星歷時間）。日常動作（舉杯、點頭等）不觸發重產，並受單一 NPC 冷卻與全域生圖上限保護。
    - **星歷時間因果隔離（`effective_star_timestamp <= T`）**：在場 NPC 頭像與新對話依玩家角色當前星歷時間 `T` 截斷解析（後端只下發 `effective_star_timestamp <= T` 之最新頭像，絕不把未來頭像預先傳給較早時間點玩家）；歷史對話氣泡依該則訊息發話當下的 `msg.star_timestamp` 顯示當時造型。
 

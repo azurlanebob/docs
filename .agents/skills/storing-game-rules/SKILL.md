@@ -86,6 +86,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - 所有 NPC 存於 TiDB，具備獨立**6 維度性格參數（0–100）**：**勇氣（`courage`）、疑心（`suspicion`）、行動力（`proactivity`）、利他性（`altruism`）、外向度（`extroversion`）、直率度（`directness`）**，並搭配外置於 `WorldPack` 的職業基準區間表與獨立**人生目標**（`life_goal`）及短期動態目標（`short_term_goal`）。既有僅含 4 維度之資料遷移時保留舊鍵值並相容補齊 6 維度與預設面具。
    - **外顯面具（`surface_persona`）**：當 `directness < 40` 時強制賦予表裡不一之外顯面具標籤（如「笑面虎」、「唯唯諾諾」），對外台詞必須維持面具，真實算計只流露於 `internal_thought`。
    - **異常值觸發經歷（Outlier-Driven Backstory）**：動態生角時先依職業基準確定性擲骰讓 NPC 立即登場，各維度 **85%** 落於常態區間、**15%** 觸發異常偏移（超出區間 `±20` 以上，單角最多保留 `1–2` 項異常），再於 **Layer 4 非同步**（或併入該次結構化轉場結果）由輕量 AI 生成 `≤ 50` 字英文基準過往經歷寫入 `npcs.anomalies`（降級時採 `WorldPack` 規則式 fallback 短述）作為永久性格錨點。
+   - **NPC 登場年紀、自然壽限與生死先到先得（`BOB-21` / `BOB-22` 定案）**：所有動態建檔 NPC（含小偷／拾取者）皆依 `WorldPack.races` 賦予 `age_at_spawn`、`birth_star_timestamp`、`natural_lifespan_years` 與 `expected_death_star_timestamp`（對玩家維持隱藏、僅透過公開外觀描述呈現歲月感）。無意外時自然活至 `expected_death_star_timestamp`；若發生意外死亡，寫入 `death_star_timestamp` 與 `world_entity_states`（`entity_type = 'npc'`、`status = 'dead'`、`is_major_event = true`），並全程受雙向星歷因果隔離與先到先得保護（較早時間點不可殺死未來已目擊存活／已發生既定死亡前提之 NPC，逾壽限或死後亦不再於較晚時間點憑空現身）。
    - **獨立玩家關係與記憶濃縮**：透過 `npc_player_relationships` 與 `npc_memory_summaries` 統一以複合鍵 `(world_id, npc_id, target_character_id)` 隔離不同玩家角色與星歷時間線。前者記錄認識程度、好感度（`-100 ~ 100`，單回合增減夾擊 `-20 ~ +20`）與印象標籤（數值嚴禁外洩至玩家側欄）；後者保留近 `5–10` 筆（預設 8 筆）`recent_events` 並搭配 `summarized_up_to_message_id` 與 `summarized_up_to_star_timestamp`，更舊事件由背景任務非同步壓縮入 `summary`。
    - **內心獨白（`internal_thought`）嚴格隔離**：以 `(world_id, npc_id, target_character_id)` 持久化保留近 `1–3` 輪獨白餵回給該 NPC 維持立場與心機連貫（超過 3 輪即捨棄，避免跨 Pod 遺失或跨角串線）；1-on-1 對話維持 `StreamTurn` 逐字串流，回合結束後於 **Layer 4 非同步** 結算本輪 `internal_thought`、好感度增量與印象標籤（群戲 `scene_beats` 則於 Layer 3 同次輸出）。**前端遊玩介面與公開故事書一律預設隱藏**（後端預留 `InsightUnlockChecker` 介面，預設回傳 `false`，待未來 RPG「洞察」等技能條件解鎖）。
    - 區分 **駐點 NPC**（如港邊酒館老闆娘・艾琳，固定駐留原據點）與 **隨行 NPC**（如流浪劍士・雷恩，可隨玩家移動轉場）。
@@ -160,6 +161,15 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - **較早時間點悖論防禦（世界規則自然阻擋，不可反抗）**：玩家 A 在今天（`T_A`）燒毀酒館，即代表昨天（`T_B < T_A`）酒館必然完好存在（`prerequisite_status = intact`）。若玩家 B 於昨天企圖搶先破壞未來依賴前提，Layer 1 偵測未來依賴衝突後拒絕寫入並觸發 `causality_intervention`（確保 `AllowedBeats` 至少保留 `narrator` 不被吞掉），由 Layer 3 依當前 `WorldPack` 世界觀生成**完全沉浸、無法反抗的世界規則阻擋事件**（例如突降傾盆大雨澆熄火把、巡邏衛兵及時制止、木頭受潮點不著），絕不跳出系統錯誤視窗。
    - **重大事件 NPC 惰性目標重算（時間軸隔離，嚴禁覆寫主表）**：重大世界狀態變更落盤後，系統於 Layer 4 非同步觸發輕量 AI 更新受影響駐點 NPC 的 `short_term_goal` 與暫時駐留地點；**嚴禁直接覆寫 `npcs.short_term_goal`（避免劇透給停留在較早星歷的玩家）**，必須寫入 `world_entity_states`（`entity_type = 'npc'`、`effective_star_timestamp = T_event`），由 `go-chat` 依角色當前星歷 `<= T` 動態解析並維持側欄完全隱藏。
    - **場景實景圖片時間軸（`location_visuals`，比照 `npc_avatars` 模式）**：建立 `location_visuals` Append-Only 星歷時間軸表（`world_id`、`location_id`、`entity_state_id`、`status`、`visual_seed`、`image_url` 存 Cloudflare R2、`visual_prompt`、`effective_star_timestamp`、`source_message_id`），以固定 `visual_seed` 鎖定同地點建築格局與視角（確保「完好酒館」與「焦黑廢墟」維持同一棟建築），並嚴守 `effective_star_timestamp <= T` 因果隔離。沿用 Redis 單工 VRAM 鎖（`concurrency = 1`）與 `ComfyUI (1216×832 寫實攝影風) → Cloudflare Workers AI` 降級；**僅於首次進入無基準圖地點或發生重大視覺狀態變遷（如 `intact` ➔ `ruins` / `rebuilt`）時才背景生成**，一般純聊天與微小天氣變化不重產。
+   - **場景天氣時間軸、標準天氣庫與持續時間綁定（`BOB-22` 定案）**：
+     - `WorldPack` 外置標準化天氣庫（含 11 語系、戶外物品劣化權重與持續星歷時間區間 `[min_duration_minutes, max_duration_minutes]`）：
+       - 晴陰：`晴朗微風`（`120–720` 分）、`陰雲密佈`（`120–720` 分）
+       - 風向：`微風轉涼`（`60–360` 分）、`狂風呼嘯`（`60–480` 分）
+       - 雨勢：`細雨綿綿`（小雨，`10–180` 分＝10 分鐘～3 小時）、`傾盆大雨`（大雨，`1440–4320` 分＝1～3 星歷日，涵蓋三天兩夜）、`雷鳴暴雨`（`60–360` 分）、`暴風驟雨`（`180–1440` 分）
+       - 霧雪：`薄霧瀰漫`（`60–240` 分）、`濃霧瀰漫`（`120–480` 分）、`初雪飄落`（`60–360` 分）、`大雪紛飛`（`720–2880` 分）、`狂風暴雪`（`360–1440` 分）
+     - 當某地點於星歷時間 `T_start` 觸發天氣變更（敘事轉場或 UI 快捷切換），系統從對應天氣區間決定 `duration_minutes`（若有合理敘事指定亦夾擊於區間內），於 `world_entity_states` 追加 `entity_type = 'location_weather'`（`entity_id = location_id`、`effective_star_timestamp = T_start`、`state_payload` 含 `weather`、`duration_minutes` 與 `ends_at_star_timestamp = T_start + duration_minutes`）。
+     - **先到先得與自然結束**：在 `[T_start, ends_at_star_timestamp]` 區間內該地點天象鎖定（其他玩家於同區間聲稱衝突天氣或點擊快捷按鈕，一律觸發 `causality_intervention` 自然維持既定天氣並顯示零出戲提示）；超過 `ends_at_star_timestamp` 後天候自然結束，允許恢復基礎天候或開啟下一場天氣事件。
+     - **地點編年史 API**：`laravel-api` 提供 `GET /v1/locations/{locationId}/timeline`（整合地點結構變遷與天氣編年史，嚴守 `<= T` 因果隔離與 11 語系投影）。
 
 ---
 
@@ -240,18 +250,20 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - **Layer 2 兩段式經濟指令萃取**：沿用 `AssetOpType` Enum（`none` / `transfer_currency` / `give_item` / `use_item` / `drop_item` / `pick_up_item`，消耗／使用／穿戴統一走 `use_item`）；`intent_type == asset_action` 時由輕量 JSON Extractor 萃取金額、物品、對象與情感標籤。
    - **Layer 1 ACID 結算、防死鎖與所有權授權邊界**：交由 Layer 1 開啟 TiDB Transaction（雙方同時上鎖依 `(owner_type, owner_id, currency_id)` 字典序執行 `SELECT ... FOR UPDATE` 防死鎖）驗證餘額與物品；**嚴格驗證所有權（玩家發言僅能主動處分 `from_type == "character" && from_id == current_character_id`，絕不可藉由 Prompt Injection 從 NPC 帳戶扣款）**。**僅在「同回合玩家剛付款需找零」或「Layer 2 / NPC 意圖層明確決定主動贈與／交易交付」且經後端規則驗證時**，才允許從 NPC 帳戶原子轉出；因 NPC 錢包對玩家 100% 隱藏，現階段作為不揭露數字的後端狀態池。
    - **餘額／物品不足轉失敗旁白**：驗證失敗時直接 Rollback，**嚴禁跳出系統報錯視窗**，改由系統生成「失敗旁白」（如「你翻遍口袋卻湊不出 50 銅幣」）寫入故事流並交由在場 NPC 順勢反應。
-3. **物品離手後的自主命運生命週期（地點＋放置狀態＋動態 NPC 拾取／搶奪＋終結）**
-   - **具體地點與放置姿態雙層定位**：當物品被丟棄、藏匿或放置於場景（`owner_type = 'location'`）時，必須同時記錄**具體地點（`owner_id = location_id`，如城堡大廳、古戰場、港邊暗巷、荒原）**、**放置狀態（`placement_state`：`on_ground` / `on_surface` / `embedded` / `hidden` / `stored` / `submerged`）**、英文基準細節（`placement_note`）以及**離手星歷時間（`dropped_at_star_timestamp`）**，並寫入 `world_entity_states`（`entity_type = 'item'`）。
-   - **可追蹤物品分級（防膨脹）**：具追蹤價值之實體物品（武器、防具、金塊、具名道具，`is_trackable = true`）走完整星歷時間軸與命運推演；普通消耗品／雜物（`is_trackable = false`）棄置過久自然腐壞消失，不觸發建角。
-   - **當場撿回 vs 離場惰性命運推演（Lazy Fate Resolution，0 背景空轉）**：
-     - 角色尚未離開或短時間回頭時，若物品尚未被奪走，可直接撿回並追加 `picked_up` 時間紀錄。
-     - 角色離開後不在背景空轉；待任何玩家重訪該地點、觸發重大區域事件或查詢物件履歷時，依「**經過星歷時間 `ΔT` × 地點屬性（`security_level` 治安、`traffic_level` 人流、`environment_type` 氣候）× 放置狀態（如 `hidden` 大幅降低發現率）× 物品價值**」結算命運：
-       - **荒原／人煙罕至**：無人發現，留在原地但隨時間與環境劣化（`condition_score` 下降、未保養生鏽／風化）。
-       - **治安良好（城堡／酒館）**：易被衛兵、僕人或掌櫃收作失物招領或暫代保管。
+3. **物品離手後的自主命運生命週期（地點＋放置狀態＋動態 NPC 拾取／搶奪＋終結，`BOB-22` 定案）**
+   - **全生命週期不斷鏈 Append（`is_trackable = true`）**：凡可追蹤物品於初始取得／創角發放與回填（`acquired`）、交易／贈與易主（`transferred`）、裝備／使用／消耗（`used` / `consumed`）、拆堆（`split_out`）、離手放置（`dropped` / `placed`）、撿回（`picked_up`）、保養（`maintained`）與熔毀（`melted`）時，均須於同一 TiDB Transaction 內同步 Append 寫入 `world_entity_states`（`entity_type = 'item'`、`entity_id = inventory_id`、`effective_star_timestamp`、`state_payload` 含 `from_owner` / `to_owner` 等）。可堆疊追蹤物採**方案 A（實體分批獨立列留存＋UI 同類彙總顯示）**：部分拆分新建列時於 `state_payload` 記錄 `parent_inventory_id` 與 `split_quantity`（預留 `source_items` 結構相容未來合堆）。
+   - **具體地點與放置姿態雙層定位**：當物品被丟棄、藏匿或放置於場景（`owner_type = 'location'`）時，必須同時記錄**具體地點（`owner_id = location_id`，如城堡大廳、古戰場、港邊暗巷、荒原）**、**放置狀態（`placement_state`：`on_ground` / `on_surface` / `embedded` / `hidden` / `stored` / `submerged`）**、英文基準細節（`placement_note`）以及**離手星歷時間（`dropped_at_star_timestamp`）**。
+   - **可追蹤物品分級（防膨脹）**：具追蹤價值之實體物品（武器、防具、金塊、具名道具，`is_trackable = true`）走完整星歷時間軸與命運推演；普通消耗品／雜物（`is_trackable = false`）離手超過 `1440` 分鐘（1 星歷日）於惰性結算時直接標記腐壞清除（設定 `terminated_star_timestamp`），不寫入 `world_entity_states`、不觸發建角。
+   - **跨時間線在場投影、當場撿回 vs 離場惰性命運推演（Lazy Fate Resolution，0 背景空轉）**：
+     - 角色尚未離開或短時間回頭時，若物品尚未被奪走，可直接撿回並追加 `picked_up` 時間紀錄；當較早時間點角色處於 `T_drop <= T < T_stolen` 造訪該地時，依 `world_entity_states`（`<= T`）還原當時仍在場之視覺投影，但若企圖撿起／藏匿／破壞而與未來既定失竊／易主／熔毀前提衝突，Layer 1 觸發 `causality_intervention` 由世界規則自然阻擋（如小偷搶先奪走逃入暗巷）。
+     - 角色離開後不在背景空轉；待任何玩家重訪該地點、觸發重大區域事件或查詢物件履歷時，依「**經過星歷時間 `ΔT` × 重疊期間 `location_weather`（雨水／暴雪／強風加速風化，室內完好環境避雨不計淋雨劣化）× 地點屬性（`security_level`、`traffic_level`、`environment_type`）× 放置狀態（如 `hidden` 大幅降低發現率）× 物品價值**」結算命運：
+       - **荒原／人煙罕至**：無人發現，留在原地但隨時間與環境劣化（`condition_score` 下降、未保養進入 `weathered` ➔ `rusty`，最低保留下限 **`15`** 不憑空消失）。
+       - **治安良好（城堡／酒館）**：易被衛兵、僕人或掌櫃收作失物招領（`safekeeping`）或暫代保管。
        - **治安不良（暗巷／戰場／匪區）**：當場或短時間內高機率被小偷／拾荒者奪走或撿走。
-   - **小偷／拾取者 100% 必為真實 NPC**：凡發生「當場被小偷搶走」或「離場後被未知人物撿走」，**嚴禁只以空泛旁白帶過**；系統必須指派當地合適之既有 NPC 或**立刻動態建檔 1 位全新 NPC**（完整具備 6 維度性格、異常經歷、寫實頭像與認知表），將物品所有權轉移給該 NPC（`owner_type = 'npc'`）：
-     - 若該 NPC 留作自用（如冒險者、鐵匠、衛兵），會定期保養使品況提升，未來玩家遇見他時可認出該物品。
-     - 若該 NPC 銷贓、拆解或送爐熔毀，則寫入 `destroyed / melted` 與 `terminated_star_timestamp`，**該物品的時間軸正式終結**（後續時間點不可再憑空出現，較早時間點亦受世界規則因果阻擋保護）。
+   - **小偷／拾取者 100% 必為真實 NPC**：凡發生「當場被小偷搶走」或「離場後被未知人物撿走」，**嚴禁只以空泛旁白帶過**；系統必須指派當地合適之既有 NPC 或**立刻動態建檔 1 位全新 NPC**（`is_dynamic = true`、`home_location` 預設綁定案發地點或同城區暗巷，沿用 `AssignNPCAgeAndLifespan` 寫入登場年紀與種族壽限、6 維度性格、異常經歷、寫實頭像與認知表，單回合背景生圖排程上限 `3` 張並 100% 隔離原失主資料），將物品所有權轉移給該 NPC（`owner_type = 'npc'`）：
+     - 若該 NPC 留作自用（如冒險者、鐵匠、衛兵），會定期保養使品況提升（`maintained`），未來玩家遇見他時可認出該物品。
+     - 若該 NPC 銷贓、拆解或送爐熔毀，則寫入 `destroyed / melted` 與 `terminated_star_timestamp`，**該物品的時間軸正式終結**（後續時間點不可再憑空出現，較早時間點亦受世界規則因果阻擋保護）；該小偷 NPC 記憶仍保留作案與銷毀經過供追查對質。
+   - **物品星歷履歷唯讀查詢 API**：`laravel-api` 提供 `GET /v1/items/{inventoryId}/timeline`（支援 `world_id`、`locale`、`as_of_star_timestamp` 嚴守 `<= T` 隔離），比照 `§8` / `§10` 投影為 11 語系自然敘事描述，嚴禁曝光 NPC `internal_thought`、6 維度性格數值、好感度與工程枚舉。
 
 ---
 

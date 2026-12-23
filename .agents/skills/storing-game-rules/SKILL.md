@@ -72,7 +72,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 3. NPC 獨立認知網、個性與人生目標
 
-*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-8` ➔ `BOB-12` ➔ `BOB-16` 定案)*
+*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-8` ➔ `BOB-12` ➔ `BOB-16` ➔ `BOB-24` 定案)*
 
 1. **公開外觀 vs 隱藏能力、年齡與名字嚴格隔離（Information Asymmetry）**
    - NPC 第一眼**只看得到**角色公開外觀（種族、體形、性別、外貌風格、外顯裝備；若無特別強調則視為**一般長相**），並據此客製化對話；**不可主動將角色名稱（`name`）或真實歲數當作公開外觀直接洩漏給尚未認識該玩家的 NPC**。
@@ -82,7 +82,8 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - `go-chat` 推論讀取採 `WHERE world_id = ? AND npc_id = ? AND (target_character_id = ? OR visibility = 'world') AND (learned_star_timestamp = 0 OR learned_star_timestamp <= ?)`，確保 `world_id` 與星歷因果隔離；玩家個人端認知列表（`listNpcKnowledge`）僅回傳 `target_character_id = ?` 的紀錄，不混入未綁定該角色的 `world` 傳聞。
    - **允許同一個情報保留多筆紀錄**，每筆皆須押上**遊戲星歷時間**（含可排序的星歷時間戳記）與**情報來源處**。
    - **角色變動不洗掉 NPC 舊認知**：若角色外觀／言行與 NPC 既有認知產生反差（例如自稱聖騎士但外觀極為陰暗），NPC 認知會加上「**懷疑**」並自然接梗反應，絕不直接覆寫歷史記憶。
-3. **NPC 資料庫化、6 維度性格與異常經歷、內心獨白隔離與動態登場**
+3. **NPC 資料庫化、英文基準名單一真源、6 維度性格與動態登場**
+   - **NPC 英文基準名與多語系單一真源（`canonical_name` ＋ `translations`）**：所有 NPC（含 `WorldPack.default_npcs` 預設角色與動態建檔 NPC）於 `npcs` 資料表與領域模型均須具備英文基準全名（`canonical_name`，既有預設 NPC 定案：`npc-innkeeper` 為 `Innkeeper · Irene`／短名 `Irene`、`npc-knight` 為 `Wandering Blade · Raine`／短名 `Raine`）及 11 語系名稱對照（`translations JSON`）作為 Single Source of Truth，消除前後端雙份硬編碼落差。動態建檔 NPC（`SpawnedNPCSpec`）建立時須一併產出 `canonical_name` 與當前房間語系譯名寫入 `translations`。LLM 扮演 Prompt、Layer 2 導演編舞與英文推論全面使用 `canonical_name`（附短名），點名快篩與轉場識別同步支援 `canonical_name`、英文短名與 `translations` 各語系別名。
    - 所有 NPC 存於 TiDB，具備獨立**6 維度性格參數（0–100）**：**勇氣（`courage`）、疑心（`suspicion`）、行動力（`proactivity`）、利他性（`altruism`）、外向度（`extroversion`）、直率度（`directness`）**，並搭配外置於 `WorldPack` 的職業基準區間表與獨立**人生目標**（`life_goal`）及短期動態目標（`short_term_goal`）。既有僅含 4 維度之資料遷移時保留舊鍵值並相容補齊 6 維度與預設面具。
    - **外顯面具（`surface_persona`）**：當 `directness < 40` 時強制賦予表裡不一之外顯面具標籤（如「笑面虎」、「唯唯諾諾」），對外台詞必須維持面具，真實算計只流露於 `internal_thought`。
    - **異常值觸發經歷（Outlier-Driven Backstory）**：動態生角時先依職業基準確定性擲骰讓 NPC 立即登場，各維度 **85%** 落於常態區間、**15%** 觸發異常偏移（超出區間 `±20` 以上，單角最多保留 `1–2` 項異常），再於 **Layer 4 非同步**（或併入該次結構化轉場結果）由輕量 AI 生成 `≤ 50` 字英文基準過往經歷寫入 `npcs.anomalies`（降級時採 `WorldPack` 規則式 fallback 短述）作為永久性格錨點。
@@ -95,7 +96,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
      - **群體漸進式展開（先 1 位代表，互動時再補建其餘成員）**：遇複數群體描述（如「一桌矮人」、「幾位年輕的農夫」）時，**初登場先建立 1 位代表性 NPC**（註記其所屬群體與同桌／同行成員情境），**待玩家實際與該代表或該群體互動時，再動態補建該群體剩下的同伴 NPC**（各具獨立外觀、性格與 `(npc_id, target_character_id)` 認知表）；唯有敘事當下即明確分別描寫不同個體時才直接各別建檔。
      - **世界觀與認知隔離護欄**：所有動態建立之 NPC 皆須嚴格遵守當前 `WorldPack` 世界觀與認知隔離鐵則（初始僅見玩家公開外觀，不預載未知姓名、年齡或隱藏能力）。
 4. **NPC 側欄資訊隔離與寫實風格多頭像 Append-Only 星歷時間軸**
-   - **側欄與介面資訊隔離**：在場 NPC 卡片與對外介面嚴禁在玩家未得知前提前曝光隱藏職業（`rpg_class`）、6 維度數值、好感度數值、`surface_persona`、`internal_thought`、人生目標（`life_goal`）、內在人設（`persona_prompt`）、NPC 錢包與背包以及未得知之真實姓名／年齡；僅顯示肉眼第一眼可見之外觀摘要（`appearance_summary`）、種族與外顯狀態標記（同行中／尚未搭話）。未得知姓名的動態 NPC 於側欄僅顯示基於外貌之稱呼（如「角落的銀髮女精靈」）。
+   - **側欄與介面資訊隔離**：在場 NPC 卡片與對外介面嚴禁在玩家未得知前提前曝光隱藏職業（`rpg_class`）、6 維度數值、好感度數值、`surface_persona`、`internal_thought`、人生目標（`life_goal`）、內在人設（`persona_prompt`）、NPC 錢包與背包以及未得知之真實姓名／年齡；僅顯示肉眼第一眼可見之外觀摘要（`appearance_summary`）、種族與外顯狀態標記（同行中／尚未搭話）。已公開或具稱謂之 NPC 優先依後端下發的 `translations[locale]`（查無再 fallback）顯示本地化名稱；未得知姓名的動態 NPC 於側欄僅顯示基於外貌之稱呼（如「角落的銀髮女精靈」）。
    - **統一寫實攝影風格與 R2 星歷時間軸（`npc_avatars`）**：Storing 中世紀世界全站頭像與角色視覺統一採用 **寫實攝影風（Realistic Medieval Photography，以已調校驗證之 ComfyUI 寫實工作流與分層正負向基底為準，既有預設 NPC 基準頭像同步重產對齊風格）**；所有 NPC 頭像（含既有與動態登場 NPC）**統一儲存於 Cloudflare R2 並透過同一套 `npc_avatars` Append-Only（只增不刪）星歷時間軸邏輯解析**（不落容器本地磁碟；雲端備援生圖亦對齊寫實攝影提示詞基底）。
    - **純外顯生圖與一致基底約束**：頭像生圖 Prompt 僅納入肉眼第一眼可見之公開特徵（種族、體形、性別、髮色／膚色／神情、服飾風格與外顯裝備／傷疤），嚴禁寫入未公開姓名、真實年齡、隱藏職業或秘密背景，並過濾 `camera`/`lens`/`DSLR` 等器材字眼；並為每位 NPC 記錄不可變的核心英文外貌基底與固定種子（`appearance_seed_prompt` / `visual_seed`），確保換裝或受傷演變時維持角色性別、種族、膚色與核心輪廓一致，避免極端跳變。
    - **觸發時機與防呆（每回合背景檢查＋單 Worker 序列接力）**：僅於初登場（尚無頭像）或劇情明確發生持續性外顯變化（換裝、增減武器裝備、留下傷疤等）時非同步背景生成並追加紀錄；採「每回合背景檢查＋單 Worker 並發數 1 序列接力」排程，避免並發打爆 VRAM 與生圖配額。同回合若動態建檔多位新 NPC（單回合最多 3 位），依序補產每位初登場頭像並逐張廣播；既有 NPC 之劇情外顯變化重產每回合最多觸發 1 次；若因額度上限或暫時異常導致新 NPC 仍為 0 張頭像，於後續回合檢查時自動惰性補齊（押上初始登場星歷時間）。日常動作（舉杯、點頭等）不觸發重產，並受單一 NPC 冷卻與全域生圖上限保護。
@@ -175,16 +176,17 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 6. 多語言系統（11 語系、英語基準存儲與翻譯快取）
 
-*(演進來源：`BOB-7` 定案)*
+*(演進來源：`BOB-7` ➔ `BOB-24` 定案)*
 
 1. **支援 11 種遊戲常用語系（繁／簡分開，預設英語 `en`）**
    - `en`（英語 — 預設與 DB Canonical 語系）、`zh-CN`（簡體中文）、`zh-TW`（繁體中文）、`ja`（日語）、`ko`（韓語）、`es`（西班牙語）、`pt-BR`（巴西葡萄牙語）、`fr`（法語）、`de`（德語）、`ru`（俄語）、`id`（印尼語）。
    - 自動偵測瀏覽器語系（無匹配則回退 `en`），並提供介面手動切換語系。
-2. **雙語存儲、跨語系即時翻譯與快取**
+2. **雙語存儲、跨語系即時翻譯、無劇透專有名詞鎖定表與快取**
    - 資料庫同時儲存**原文**與**英語基準版**。
    - 玩家讀取歷史訊息時，若未切換語系則直接拉取自己的原文；若切換語系或不同語系玩家同場對話（例如對方輸入日文），由語言模組自動翻譯成對應語系並**將翻譯結果快取持久化**（避免重複翻譯耗額度）。
    - 介面須支援**切換檢視原文**（方案 A）。
-   - 玩家自由輸入的特定名詞原則上保留原文（後續可補充目標語系翻譯附註）。
+   - **無劇透・語境專有名詞鎖定表（Proper Noun Glossary）**：去程翻譯（玩家原文 ➔ 英文基準）、回程翻譯（旁白／NPC 英文輸出 ➔ 目標語系）及歷史補翻譯時，語言模組須動態注入該房間當下的已知專有名詞雙向對照表，涵蓋**在場與駐留 NPC 全名與短名**（`canonical_name` ⇄ `translations`）、**當前地點名稱**（`locations.canonical_name` ⇄ `translations`）與**可見世界物件／物品名稱**。**嚴格遵守認知隔離（§2.1 & §3.1）**：僅當玩家自取本名／稱呼已親口揭露並寫入 `npc_character_knowledge` 時，方可加入該房間公開稱呼對照；**未揭露的玩家個人本名絕對禁止進入翻譯詞彙表或任何 Prompt**。命中詞彙表的專有名詞必須原樣對應指定譯名，嚴禁將人名意譯為普通名詞（例如「雷恩」誤譯為 `rain`）或重新音譯變形（例如 `Raine` 誤譯為「阮」）。
+   - **未知／玩家新自創人名翻譯策略（方案 A 定案）**：針對未命中已知詞彙表的玩家自由輸入新自創人名或專有名詞，去程轉譯為英文基準版時採**穩定音譯拼寫（嚴禁意譯為普通名詞，且不在純英文內容夾雜原文括號）**；一旦該名字成為玩家已揭露稱呼（寫入 `npc_character_knowledge`）或觸發動態建檔為 NPC，即固定寫入該角色／NPC 的 `canonical_name` 與原文對照至鎖定表，確保後續全場雙向翻譯前後一致。
 
 ---
 

@@ -72,7 +72,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 3. NPC 獨立認知網、個性與人生目標
 
-*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-8` ➔ `BOB-12` ➔ `BOB-16` ➔ `BOB-24` 定案)*
+*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-8` ➔ `BOB-12` ➔ `BOB-16` ➔ `BOB-24` ➔ `BOB-27` 定案)*
 
 1. **公開外觀 vs 隱藏能力、年齡與名字嚴格隔離（Information Asymmetry）**
    - NPC 第一眼**只看得到**角色公開外觀（種族、體形、性別、外貌風格、外顯裝備；若無特別強調則視為**一般長相**），並據此客製化對話；**不可主動將角色名稱（`name`）或真實歲數當作公開外觀直接洩漏給尚未認識該玩家的 NPC**。
@@ -90,9 +90,12 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - **NPC 登場年紀、自然壽限與生死先到先得（`BOB-21` / `BOB-22` 定案）**：所有動態建檔 NPC（含小偷／拾取者）皆依 `WorldPack.races` 賦予 `age_at_spawn`、`birth_star_timestamp`、`natural_lifespan_years` 與 `expected_death_star_timestamp`（對玩家維持隱藏、僅透過公開外觀描述呈現歲月感）。無意外時自然活至 `expected_death_star_timestamp`；若發生意外死亡，寫入 `death_star_timestamp` 與 `world_entity_states`（`entity_type = 'npc'`、`status = 'dead'`、`is_major_event = true`），並全程受雙向星歷因果隔離與先到先得保護（較早時間點不可殺死未來已目擊存活／已發生既定死亡前提之 NPC，逾壽限或死後亦不再於較晚時間點憑空現身）。
    - **獨立玩家關係與記憶濃縮**：透過 `npc_player_relationships` 與 `npc_memory_summaries` 統一以複合鍵 `(world_id, npc_id, target_character_id)` 隔離不同玩家角色與星歷時間線。前者記錄認識程度、好感度（`-100 ~ 100`，單回合增減夾擊 `-20 ~ +20`）與印象標籤（數值嚴禁外洩至玩家側欄）；後者保留近 `5–10` 筆（預設 8 筆）`recent_events` 並搭配 `summarized_up_to_message_id` 與 `summarized_up_to_star_timestamp`，更舊事件由背景任務非同步壓縮入 `summary`。
    - **內心獨白（`internal_thought`）嚴格隔離**：以 `(world_id, npc_id, target_character_id)` 持久化保留近 `1–3` 輪獨白餵回給該 NPC 維持立場與心機連貫（超過 3 輪即捨棄，避免跨 Pod 遺失或跨角串線）；1-on-1 對話維持 `StreamTurn` 逐字串流，回合結束後於 **Layer 4 非同步** 結算本輪 `internal_thought`、好感度增量與印象標籤（群戲 `scene_beats` 則於 Layer 3 同次輸出）。**前端遊玩介面與公開故事書一律預設隱藏**（後端預留 `InsightUnlockChecker` 介面，預設回傳 `false`，待未來 RPG「洞察」等技能條件解鎖）。
-   - 區分 **駐點 NPC**（如港邊酒館老闆娘・艾琳，固定駐留原據點）與 **隨行 NPC**（如流浪劍士・雷恩，可隨玩家移動轉場）。
-   - **故事動態建檔與群體漸進展開（Dynamic NPC Spawning & Progressive Group Expansion）**：
-     - **提到就算（Any In-Scene Mention Spawns）**：不論是**玩家發言**、**場景旁白（`narrator`）**或**既有 NPC 對話**中，只要提到當前場景內出現尚未建檔的新在場人物或群體（例如「角落有一桌矮人在喝酒」、「吧台旁坐著一名女精靈」；僅排除純假設、傳聞或不在現場的遠方人物），即刻自動建檔寫入資料庫並綁定當前地點；尚未被玩家主動搭話前設為 `passive`（在場未搭話，不強行插嘴）。
+   - 區分 **常駐居民（`anchored_resident`）**（如港邊酒館老闆娘・艾琳，固定駐留原據點並依時辰切換早晚敘事狀態）、**隨行夥伴（`companion`）**（如流浪劍士・雷恩，隨玩家移動轉場），以及 **流動過客（`transient`）**（動態建檔之路人、酒客、街頭生物）。
+   - **NPC 時辰作息與多日流動輪替（`BOB-27` 定案）**：流動過客（`transient`）預設具備**活躍時辰（`active_time_slots`，例如酒客主要活躍於 `黃昏`～`深夜`）**與**停留時效（`active_until_star_timestamp`，預設跨夜或經過 `>= 12–24` 星歷小時且未成為同行夥伴或持續深度互動對象即自動退場）**，並嚴格依**當前角色星歷時間 `T` 與當下時辰**動態過濾在場狀態，確保不覆蓋停留在較早星歷的其他角色現場（`§5.5`）；常駐居民則維持駐留並依時辰呈現不同作息反應。
+   - **智慧型角色（`sentient`）vs 非人生物／動物（`creature`，`BOB-27` 定案）**：故事中登場之動物、寵物、坐騎或野獸（如狗、馬、野獸）**同樣建立建檔並進入在場名單**，依 `WorldPack` 生物種族標記（如 `野獸`、`狗`、`馬`，於 `WorldPack.races` 標註 **`playable: false`** 以免污染玩家創角選單），**嚴禁回退填為「人類」**，亦不捏造人類職業與複雜內心獨白（`internal_thought` 留空），並套用對應動物壽限與寫實動物攝影風格頭像。`creature` 具備 **`can_speak = false`**：玩家可對其互動，但 Layer 2 編舞器與驗證器**嚴禁排入 `dialogue` 或 `interrupt` 台詞節拍**，受互動或主動反應時一律僅以 **`action_only`**（純動作行為描述，如「小白狗聞了聞你的腳踝後沒興趣地走掉了」）或 **`narrator`** 呈現。
+   - **故事動態建檔、指代消歧與群體漸進展開（Dynamic NPC Spawning, Coreference & Progressive Group Expansion）**：
+     - **提到就算（Any In-Scene Mention Spawns）**：不論是**玩家發言**、**場景旁白（`narrator`）**或**既有 NPC 對話**中，只要提到當前場景內出現尚未建檔的新在場人物／生物或群體（例如「角落有一桌矮人在喝酒」、「吧台旁坐著一名女精靈」、「門口的白狗」；僅排除純假設、傳聞或不在現場的遠方人物），即刻自動建檔寫入資料庫並綁定當前地點；尚未被玩家主動搭話前設為 `passive`（在場未搭話，不強行插嘴）。
+     - **既有 NPC 跨場景指代消歧與禁止覆蓋 LLM 空白生角（`BOB-27` 定案）**：場景轉場 Prompt 須一併提供「同區近期互動或暫時離場的 NPC 名單」供指代消歧（例如玩家說「精靈依然在門口等」應再啟用並移動既有的「美麗的精靈」至當前地點，而非重覆生角）；當 LLM 已看過在場／近期名單並明確回傳 `spawned_npcs: []` 時，**嚴禁再用正則 `heuristicNPCFallback` 強制覆蓋生角**；離線 fallback 亦須排除「依然／正在／還在／等／睡著」等狀態動詞長句，不可把敘事子句誤當 NPC 名字。
      - **群體漸進式展開（先 1 位代表，互動時再補建其餘成員）**：遇複數群體描述（如「一桌矮人」、「幾位年輕的農夫」）時，**初登場先建立 1 位代表性 NPC**（註記其所屬群體與同桌／同行成員情境），**待玩家實際與該代表或該群體互動時，再動態補建該群體剩下的同伴 NPC**（各具獨立外觀、性格與 `(npc_id, target_character_id)` 認知表）；唯有敘事當下即明確分別描寫不同個體時才直接各別建檔。
      - **世界觀與認知隔離護欄**：所有動態建立之 NPC 皆須嚴格遵守當前 `WorldPack` 世界觀與認知隔離鐵則（初始僅見玩家公開外觀，不預載未知姓名、年齡或隱藏能力）。
 4. **NPC 側欄資訊隔離與寫實風格多頭像 Append-Only 星歷時間軸**
@@ -106,7 +109,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 4. 三層式場景編舞導演、動態轉場與群戲演出
 
-*(演進來源：`BOB-8` ➔ `BOB-13` 升級定案)*
+*(演進來源：`BOB-8` ➔ `BOB-13` ➔ `BOB-27` 升級定案)*
 
 - **三核心層 ＋ 一背景層架構（防呆與職責分離）**：
   1. **Layer 2（世界 GM / 場景編舞導演）**：採「零成本規則優先＋極速分類器（`DecisionClassifier`，主實作串接 **Gemini Decision 2** `/v1beta/decisions`、`0 Output Tokens`、嚴格 `enum`/`choice`/`noul` 鎖死，無金鑰或額度受限自動降級至 `FallbackStreamer.Complete()`）＋必要時開放式 JSON 細節抽取」兩段式判定，並加上後端強型別 Schema 驗證與最多 1 次重試（仍失敗則不寫入 DB、安全降級並記異常日誌），產出本回合「節拍編舞表（`beats_plan`，支援 `npc_beats` / `narrator_only` / `no_reply`）」。
@@ -115,11 +118,12 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
   4. **Layer 4（非同步背景層）**：不阻塞主對話，於背景執行多語系翻譯快取、身份卡／認知抽取、記憶濃縮、ComfyUI 頭像補產、NPC 惰性目標重算、故事書分章與 7 天期除錯日誌。
 - **一本書式固定聊天載體**：整個聊天視窗如同一本連貫的故事書，`room_id` 固定不跳轉，隨劇情移動與時間推進動態更新當前地點／天氣／時辰／氛圍與在場角色名單。左側介面僅顯示「當前章節與足跡地點」，不提供點擊切換聊天頻道的多據點按鈕，確保敘事連貫不中斷。
 - **前置過濾 ＋ 同輪輕量轉場判定**：玩家發言先經零成本規則過濾，僅對帶有移動／天氣／氛圍線索的語句進行輕量結構化判定（逾時靜默降級）；嚴格區分「提議／計畫」（不轉場）與「實際行動／定案轉場」（觸發場景狀態更新與 `narrator` 轉場旁白）。若同時觸發模糊時間推進，仍先以星歷時間推進確認卡為準。
-- **駐點離場與「旁白帶過・玩家決定是否互動」原則**：
-  - 離開原據點時，駐點 NPC 留駐原地（待玩家回到原地點時再重新在場），僅隨行 NPC 隨隊移動。
+- **駐點離場、室內／外子地點嚴格隔離與「旁白帶過・玩家決定是否互動」原則（`BOB-27` 修訂）**：
+  - 嚴格區分「主據點室內（如 `港邊酒館`）」與「門口／馬廄／二樓等相鄰子空間（如 `港邊酒館門口`、`馬廄`）」；**取消 `LocationsMatch` 過寬的任意子字串包含比對**，改採精準正規化地點／結構化 `location_id` 與明確別名對齊，避免站在酒館門口時將館內所有駐點 NPC 錯誤拉出門外。
+  - 離開原據點時，駐點 NPC 留駐原地（待玩家實際進入原室內／原地點且符合時辰與輪替條件時再重新在場），僅隨行 NPC（`companion`）隨隊移動。
   - 新場景原本駐留或剛由故事登場的 NPC，**在玩家未主動搭話／互動前，僅由 `narrator` 旁白自然帶過其存在與外顯反應**（例如「鐵匠停下手邊的錘子，目光不經意掃過你身上的裝備」），不強行搶話；是否搭理與展開對話由玩家自行決定。
 - **打破僵化輪流：群戰、插話、純動作與 0-NPC 雙模式（混合防串味執行）**：
-  - 嚴禁機械式輪流發言！明確點名 1 對 1 或獨處優先走零成本規則快篩；同場有 `>= 2` 位 `engaged` / `companion` NPC 且未點名特定對象時，每回合皆交由導演裁決插話或動作，並清晰區分 `passive`／`engaged`／`companion`（`mobility == "companion"`）三層權重。
+  - 嚴禁機械式輪流發言！明確點名 1 對 1 或獨處優先走零成本規則快篩；同場有 `>= 2` 位 `engaged` / `companion` 可發言 NPC 且未點名特定對象時，每回合皆交由導演裁決插話或動作，並清晰區分 `passive`／`engaged`／`companion`（`mobility == "companion"`）三層權重；`can_speak == false` 之 `creature` 僅可排入 `action_only` 或 `narrator` 描寫，嚴禁開口說人話。
   - **0-NPC 雙模式**：① `narrator_only`（旁白／場景互動：玩家查看物件、觀察環境或進行純動作 ➔ 0 位 NPC 開口，僅由 `narrator` 描寫環境與沉默觀察 NPC 的微表情）；② `no_reply`（純自言自語・零回覆：玩家明確只是內心默念或自言自語且無互動意圖 ➔ 僅記錄玩家訊息並推進時間，不生成 NPC 或 `narrator` 回覆）。
   - 支援**純動作無台詞（`action_only`、`dialogue: null`）**、**多人插話打斷（`interrupt`）／群毆混戰**、以及**在場旁觀者全程保持沉默觀察（`silent_observe`）**；`action_only` 節拍以英文動作敘事寫入 `content` 並標註 `beat_type`，維持與游標分頁 100% 相容。
   - **跨角記憶防串味鐵則**：公開群戲（在場 NPC 對玩家無秘密認知落差）可採單次 JSON `scene_beats` 演完以換取最高互動張力；若同場存在資訊不對稱（如僅部分 NPC 知曉玩家隱藏身份或本名），系統自動依知情分組物理隔離呼叫並僅銜接公開動作／台詞（不含獨白與秘密），同時加做關鍵字洩漏檢查，100% 杜絕跨 NPC 串戲與劇透。

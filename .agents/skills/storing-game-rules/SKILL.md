@@ -29,7 +29,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 2. 玩家身份卡鐵則（全面鎖死、純故事驅動、只增不刪）
 
-*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-7` ➔ `BOB-19` 進階敘事創角與動態種族擴充定案)*
+*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-7` ➔ `BOB-19` 進階敘事創角與動態種族擴充 ➔ `BOB-32` 玩家身份卡簡化定案)*
 
 1. **定案後全面鎖死唯讀（不可手動竄改或刪除）**
    - 角色建立完成後，玩家**不可手動輸入、修改或刪除**身份卡上的任何能力、職業、裝備、金錢、稱號或小傳；前端僅提供**唯讀身份卡／行囊檢視**與**「建立新角色」流程**；後端 `laravel-api` 須鎖住玩家端直接改卡（停用／拒絕手動 `PATCH` 改寫身份卡），僅允許後端系統規則、Layer 1 硬邏輯結算與劇情抽取流程異動。
@@ -64,6 +64,10 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - **模糊語句不改卡**：必須結合上下文確認明確事實才寫入，不可因玩家隨口一句模糊話就亂改身份卡。
 4. **只增不刪＋強制記錄星歷時間點**
    - 身份卡紀錄採 **Append-Only（只增不刪）** 原則，且**每一筆異動皆必須壓上遊戲星歷時間點**（以保留角色成長軌跡，例如從劍士轉職成騎士）。
+   - **左側「玩家身份卡」側欄與「查看詳情」呈現規範（`BOB-32` 定案）**：
+     - 左側「玩家身份卡」側欄之「公開外觀（`visible_equipment`）」與「身份與經歷（`names`／`origins`／`titles`／`skills`／`passives`／`items`）」**僅顯示現行有效項目（`confirmed` ＋ `suspected`）**，隱藏已標記為過往（`historical`）的刪除線項目；其中「身份與經歷」依星歷／建立時間**由新到舊**排序後顯示**最新 10 個**（超出時保留 `+N 項` 提示），最下方故事背景形容（`backstory`）完整保留。
+     - 「查看詳情」彈窗（`CharacterCardModal`）**預設僅顯示現行有效項目**，並提供**「查看過往紀錄」摺疊展開開關（預設收合）**以供查閱 `historical` 項目與 `card_history` Append-Only 時間軸履歷，兼顧版面簡潔與歷史追溯鐵則。
+     - 故事抽取引擎（`go-chat` `extractor.go`）須拆分頓號／逗號串接之 `visible_equipment` 詞條，並過濾純身體／外觀描述（歸入 `appearance_notes`）避免重複寫入公開裝備欄。
 5. **疑似／矛盾項目標記「懷疑屬性（Suspected）」**
    - 當玩家對不同 NPC 報出多個名字、或出現未證實／彼此矛盾的設定（例如外觀陰暗卻自稱聖騎士）時：
      - **全部保留列出**，但加上「懷疑／未確認（`suspected`）」狀態屬性；

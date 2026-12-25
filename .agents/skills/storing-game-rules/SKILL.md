@@ -77,7 +77,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 3. NPC 獨立認知網、個性與人生目標
 
-*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-8` ➔ `BOB-12` ➔ `BOB-16` ➔ `BOB-24` ➔ `BOB-27` 定案)*
+*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-8` ➔ `BOB-12` ➔ `BOB-16` ➔ `BOB-24` ➔ `BOB-27` ➔ `BOB-34` 修訂定案)*
 
 1. **公開外觀 vs 隱藏能力、年齡與名字嚴格隔離（Information Asymmetry）**
    - NPC 第一眼**只看得到**角色公開外觀（種族、體形、性別、外貌風格、外顯裝備；若無特別強調則視為**一般長相**），並據此客製化對話；**不可主動將角色名稱（`name`）或真實歲數當作公開外觀直接洩漏給尚未認識該玩家的 NPC**。
@@ -88,14 +88,15 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - **允許同一個情報保留多筆紀錄**，每筆皆須押上**遊戲星歷時間**（含可排序的星歷時間戳記）與**情報來源處**。
    - **角色變動不洗掉 NPC 舊認知**：若角色外觀／言行與 NPC 既有認知產生反差（例如自稱聖騎士但外觀極為陰暗），NPC 認知會加上「**懷疑**」並自然接梗反應，絕不直接覆寫歷史記憶。
 3. **NPC 資料庫化、英文基準名單一真源、6 維度性格與動態登場**
-   - **NPC 英文基準名與多語系單一真源（`canonical_name` ＋ `translations`）**：所有 NPC（含 `WorldPack.default_npcs` 預設角色與動態建檔 NPC）於 `npcs` 資料表與領域模型均須具備英文基準全名（`canonical_name`，既有預設 NPC 定案：`npc-innkeeper` 為 `Innkeeper · Irene`／短名 `Irene`、`npc-knight` 為 `Wandering Blade · Raine`／短名 `Raine`）及 11 語系名稱對照（`translations JSON`）作為 Single Source of Truth，消除前後端雙份硬編碼落差。動態建檔 NPC（`SpawnedNPCSpec`）建立時須一併產出 `canonical_name` 與當前房間語系譯名寫入 `translations`。LLM 扮演 Prompt、Layer 2 導演編舞與英文推論全面使用 `canonical_name`（附短名），點名快篩與轉場識別同步支援 `canonical_name`、英文短名與 `translations` 各語系別名。
+   - **NPC 英文基準名與多語系單一真源（`canonical_name` ＋ `translations`）**：**廢除「共用預設 NPC」特例**——全服所有 NPC（包含創世既有住民如 `npc-innkeeper` `Innkeeper · Irene`／`老闆娘・艾琳` 與 `npc-knight` `Wandering Blade · Raine`／`流浪劍士・雷恩`，以及故事動態登場 NPC）皆是單一共享星歷時間線裡的真實個體（無每房／每人複製副本或特權豁免）。於 `npcs` 資料表與領域模型均須具備英文基準全名（`canonical_name`）及 11 語系名稱對照（`translations JSON`）作為 Single Source of Truth，消除前後端雙份硬編碼落差。動態建檔 NPC（`SpawnedNPCSpec`）建立時須一併產出 `canonical_name` 與當前房間語系譯名寫入 `translations`。LLM 扮演 Prompt、Layer 2 導演編舞與英文推論全面使用 `canonical_name`（附短名），點名快篩與轉場識別同步支援 `canonical_name`、英文短名與 `translations` 各語系別名。
    - 所有 NPC 存於 TiDB，具備獨立**6 維度性格參數（0–100）**：**勇氣（`courage`）、疑心（`suspicion`）、行動力（`proactivity`）、利他性（`altruism`）、外向度（`extroversion`）、直率度（`directness`）**，並搭配外置於 `WorldPack` 的職業基準區間表與獨立**人生目標**（`life_goal`）及短期動態目標（`short_term_goal`）。既有僅含 4 維度之資料遷移時保留舊鍵值並相容補齊 6 維度與預設面具。
    - **外顯面具（`surface_persona`）**：當 `directness < 40` 時強制賦予表裡不一之外顯面具標籤（如「笑面虎」、「唯唯諾諾」），對外台詞必須維持面具，真實算計只流露於 `internal_thought`。
    - **異常值觸發經歷（Outlier-Driven Backstory）**：動態生角時先依職業基準確定性擲骰讓 NPC 立即登場，各維度 **85%** 落於常態區間、**15%** 觸發異常偏移（超出區間 `±20` 以上，單角最多保留 `1–2` 項異常），再於 **Layer 4 非同步**（或併入該次結構化轉場結果）由輕量 AI 生成 `≤ 50` 字英文基準過往經歷寫入 `npcs.anomalies`（降級時採 `WorldPack` 規則式 fallback 短述）作為永久性格錨點。
    - **NPC 登場年紀、自然壽限與生死先到先得（`BOB-21` / `BOB-22` 定案）**：所有動態建檔 NPC（含小偷／拾取者）皆依 `WorldPack.races` 賦予 `age_at_spawn`、`birth_star_timestamp`、`natural_lifespan_years` 與 `expected_death_star_timestamp`（對玩家維持隱藏、僅透過公開外觀描述呈現歲月感）。無意外時自然活至 `expected_death_star_timestamp`；若發生意外死亡，寫入 `death_star_timestamp` 與 `world_entity_states`（`entity_type = 'npc'`、`status = 'dead'`、`is_major_event = true`），並全程受雙向星歷因果隔離與先到先得保護（較早時間點不可殺死未來已目擊存活／已發生既定死亡前提之 NPC，逾壽限或死後亦不再於較晚時間點憑空現身）。
    - **獨立玩家關係與記憶濃縮**：透過 `npc_player_relationships` 與 `npc_memory_summaries` 統一以複合鍵 `(world_id, npc_id, target_character_id)` 隔離不同玩家角色與星歷時間線。前者記錄認識程度、好感度（`-100 ~ 100`，單回合增減夾擊 `-20 ~ +20`）與印象標籤（數值嚴禁外洩至玩家側欄）；後者保留近 `5–10` 筆（預設 8 筆）`recent_events` 並搭配 `summarized_up_to_message_id` 與 `summarized_up_to_star_timestamp`，更舊事件由背景任務非同步壓縮入 `summary`。
    - **內心獨白（`internal_thought`）嚴格隔離**：以 `(world_id, npc_id, target_character_id)` 持久化保留近 `1–3` 輪獨白餵回給該 NPC 維持立場與心機連貫（超過 3 輪即捨棄，避免跨 Pod 遺失或跨角串線）；1-on-1 對話維持 `StreamTurn` 逐字串流，回合結束後於 **Layer 4 非同步** 結算本輪 `internal_thought`、好感度增量與印象標籤（群戲 `scene_beats` 則於 Layer 3 同次輸出）。**前端遊玩介面與公開故事書一律預設隱藏**（後端預留 `InsightUnlockChecker` 介面，預設回傳 `false`，待未來 RPG「洞察」等技能條件解鎖）。
-   - 區分 **常駐居民（`anchored` / `anchored_resident`）**（如港邊酒館老闆娘・艾琳與流浪劍士・雷恩，皆固定駐留原據點並依時辰切換早晚敘事狀態；預設 NPC **不可**全域綁定為所有角色的跨時空隨行夥伴）、**隨行夥伴（`companion`）**（僅限特定角色於故事中實際結伴同行時才隨該角色移動轉場），以及 **流動過客（`transient`）**（動態建檔之路人、酒客、街頭生物）。
+   - **單一真實時間線 NPC 時空軌跡（Location-Time Presence Timeline，`BOB-34` 定案）**：全服不存在「共用預設 NPC」；像老闆娘・艾琳只是在創世起始及該段星歷時辰剛好待在港邊酒館的真實住民，才會讓同時間造訪酒館的旅人同時遇見她。**每位 NPC 在每個星歷時間點出現在哪個場景、以及是否正隨特定玩家同行，皆必須 Append-Only 寫入共享時間軸（`world_entity_states` `entity_type = 'npc'`，押上 `effective_star_timestamp`、`location_id`／`location`、`presence_status` 與 `companion_character_id`）並依 `<= T` 因果判定在場**。若某 NPC 在星歷 `T1` 已跟隨角色 A 出門旅行（例如星歷 1000 年隨 A 離開酒館），則同時間或未返程前（`T >= T1`）新角色 B 走進原據點時**不會同時看到他、更不能同時找他出發旅行**；若較早時間點企圖殺死或永久帶離該 NPC 而破壞未來已發生的既定時空前提，Layer 1 觸發 `causality_intervention`（世界規則自然阻擋）。
+   - 區分 **駐點住民（`anchored` / `anchored_resident`）**（平時在固定據點活動並依時辰切換早晚敘事狀態的普通住民，如酒館老闆娘・艾琳、流浪劍士・雷恩；同樣適用上述時空軌跡時間軸，若在故事中離場或隨特定角色結伴離開，在返回前即不在原據點）、**隨行夥伴（`companion`）**（僅限在該星歷時間實際與特定角色結伴同行時才隨該角色移動轉場），以及 **流動過客（`transient`）**（動態建檔之路人、酒客、街頭生物）。
    - **NPC 時辰作息與多日流動輪替（`BOB-27` 定案）**：流動過客（`transient`）預設具備**活躍時辰（`active_time_slots`，例如酒客主要活躍於 `黃昏`～`深夜`）**與**停留時效（`active_until_star_timestamp`，預設跨夜或經過 `>= 12–24` 星歷小時且未成為同行夥伴或持續深度互動對象即自動退場）**，並嚴格依**當前角色星歷時間 `T` 與當下時辰**動態過濾在場狀態，確保不覆蓋停留在較早星歷的其他角色現場（`§5.5`）；常駐居民則維持駐留並依時辰呈現不同作息反應。
    - **智慧型角色（`sentient`）vs 非人生物／動物（`creature`，`BOB-27` 定案）**：故事中登場之動物、寵物、坐騎或野獸（如狗、馬、野獸）**同樣建立建檔並進入在場名單**，依 `WorldPack` 生物種族標記（如 `野獸`、`狗`、`馬`，於 `WorldPack.races` 標註 **`playable: false`** 以免污染玩家創角選單），**嚴禁回退填為「人類」**，亦不捏造人類職業與複雜內心獨白（`internal_thought` 留空），並套用對應動物壽限與寫實動物攝影風格頭像。`creature` 具備 **`can_speak = false`**：玩家可對其互動，但 Layer 2 編舞器與驗證器**嚴禁排入 `dialogue` 或 `interrupt` 台詞節拍**，受互動或主動反應時一律僅以 **`action_only`**（純動作行為描述，如「小白狗聞了聞你的腳踝後沒興趣地走掉了」）或 **`narrator`** 呈現。
    - **故事動態建檔、指代消歧與群體漸進展開（Dynamic NPC Spawning, Coreference & Progressive Group Expansion）**：
@@ -119,14 +120,17 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 4. 三層式場景編舞導演、動態轉場與群戲演出
 
-*(演進來源：`BOB-8` ➔ `BOB-13` ➔ `BOB-27` ➔ `BOB-31` 升級定案)*
+*(演進來源：`BOB-8` ➔ `BOB-13` ➔ `BOB-27` ➔ `BOB-31` ➔ `BOB-34` 升級定案)*
 
 - **三核心層 ＋ 一背景層架構（防呆與職責分離）**：
   1. **Layer 2（世界 GM / 場景編舞導演）**：採「零成本規則優先＋極速分類器（`DecisionClassifier`，主實作串接 **Gemini Decision 2** `/v1beta/decisions`、`0 Output Tokens`、嚴格 `enum`/`choice`/`noul` 鎖死，無金鑰或額度受限自動降級至 `FallbackStreamer.Complete()`）＋必要時開放式 JSON 細節抽取」兩段式判定，並加上後端強型別 Schema 驗證與最多 1 次重試（仍失敗則不寫入 DB、安全降級並記異常日誌），產出本回合「節拍編舞表（`beats_plan`，支援 `npc_beats` / `narrator_only` / `no_reply`）」。
   2. **Layer 1（硬邏輯與因果守門層）**：純後端程式＋TiDB ACID（`SELECT ... FOR UPDATE`），**絕不交由 AI 算數學或決定因果合法性**；完成餘額／物品／所有權驗證與世界物件時間軸檢查（帳本與物件時間軸上線前維持所有權防注入、世界觀守門與旁白順勢互動過渡邊界），輸出「既定事實」、「失敗旁白標記」或「世界因果阻擋標記」。
   3. **Layer 3（多 NPC 演出與旁白層）**：依 Layer 1 拍板結果與 Layer 2 編舞表進行混合雙軌演出（`narrator` / `dialogue` / `action_only` / `interrupt`），並同步回傳 `internal_thought`（僅後端留存 1–3 輪）與狀態增量（Delta）。
   4. **Layer 4（非同步背景層）**：不阻塞主對話，於背景執行多語系翻譯快取、身份卡／認知抽取、記憶濃縮、ComfyUI 頭像補產、NPC 惰性目標重算、故事書分章與 7 天期除錯日誌。
-- **一本書式固定聊天載體**：整個聊天視窗如同一本連貫的故事書，`room_id` 固定不跳轉，隨劇情移動與時間推進動態更新當前地點／天氣／時辰／氛圍與在場角色名單。左側介面僅顯示「當前章節與足跡地點」（後端維持保留最近 20 筆完整軌跡供上下文使用，前端左側 `.chapter-card` 僅渲染最近 **5 個** 足跡地點；當總足跡超過 5 筆時，於最左側顯示 muted `… ➔` 暗示更早旅途，最右側為當前所在地點高亮），不提供點擊切換聊天頻道的多據點按鈕，確保敘事連貫不中斷。
+- **複合發言視窗、無痕共創呈現與自動沉默判定（`BOB-34` 定案）**：
+  - **純鍵盤複合輸入流**：玩家於同一發言視窗內可同時混合輸入 **主角言行**、**故事旁白**、**替在場 NPC 或新登場角色代寫之台詞／舉動**，以及 **`/gm` 幕後導演指令**（提供上方預設視角膠囊、`Alt+數字` 純鍵盤切換、`@` 彈出在場角色插入、`/...` 指令選單、輸入框自動撐高、`Enter 送出 ⇄ Enter 換行 (Cmd/Ctrl+Enter 送出)` 模式切換，以及輸入框正上方即時段落歸屬標籤預覽列）。
+  - **讀者零出戲無痕呈現**：後端 `go-chat` 依段落拆存為獨立 `Message`（`narration` / `dialogue` / `action`）與順序 ULID；作者代寫的 NPC／他人台詞呈現於**左側（NPC 同側，不加「共創演繹」或來源標籤）**，作者寫的旁白呈現於**置中羊皮紙敘事條（`.msg-narrator`）**，使聊天流與角色故事書皆能 100% 順暢沉浸閱讀。`/gm ...` 幕後指令僅作為當前回合世界 GM 調度參考，絕不寫入公開故事流或故事書，且仍受 Layer 1 世界觀守門與星歷因果／物品守恆鎖約束。
+  - **前後文自動判斷「講話 vs 沉默」**：`DecisionClassifier` 結合本輪複合段落完整語意判定是否接戲——若玩家該輪已用旁白與代寫台詞完整收束當下互動且無開放提問、新衝突或牽動未發言在場 NPC，自動判定 `no_reply` 安靜落盤不強行插嘴；若留下互動鉤子、帶出新場景事件，或觸發 Layer 1 因果／物品攔截，則強制進入 `npc_beats` / `narrator_only`。輸入列旁保留低調防誤判切換「自動接戲（預設） / 僅寫入暫不回覆」。`room_id` 固定不跳轉，隨劇情移動與時間推進動態更新當前地點／天氣／時辰／氛圍與在場角色名單。左側介面僅顯示「當前章節與足跡地點」（後端維持保留最近 20 筆完整軌跡供上下文使用，前端左側 `.chapter-card` 僅渲染最近 **5 個** 足跡地點；當總足跡超過 5 筆時，於最左側顯示 muted `… ➔` 暗示更早旅途，最右側為當前所在地點高亮），不提供點擊切換聊天頻道的多據點按鈕，確保敘事連貫不中斷。
 - **前置過濾 ＋ 同輪輕量轉場判定**：玩家發言先經零成本規則過濾，僅對帶有移動／天氣／氛圍線索的語句進行輕量結構化判定（逾時靜默降級）；嚴格區分「提議／計畫」（不轉場）與「實際行動／定案轉場」（觸發場景狀態更新與 `narrator` 轉場旁白）。若同時觸發模糊時間推進，仍先以星歷時間推進確認卡為準。
 - **駐點離場、室內／外子地點嚴格隔離與「旁白帶過・玩家決定是否互動」原則（`BOB-27` 修訂）**：
   - 嚴格區分「主據點室內（如 `港邊酒館`）」與「門口／馬廄／二樓等相鄰子空間（如 `港邊酒館門口`、`馬廄`）」；**取消 `LocationsMatch` 過寬的任意子字串包含比對**，改採精準正規化地點／結構化 `location_id` 與明確別名對齊，避免站在酒館門口時將館內所有駐點 NPC 錯誤拉出門外。
@@ -257,7 +261,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 9. 多題材經濟、多幣別錢包與純文字交易鐵則
 
-*(演進來源：`BOB-17` 定案；核心設計：多幣別自動找零 ＋ 金塊實體道具 ＋ 純文字 ACID 結算 ＋ 預留未來裝備數值)*
+*(演進來源：`BOB-17` ➔ `BOB-34` 修訂定案；核心設計：多幣別自動找零 ＋ 金塊實體道具 ＋ 「曾經存在過」守恆履歷與劇情鑄造 ＋ 純文字 ACID 結算 ＋ 預留未來裝備數值)*
 
 1. **多幣別帳本（`currencies` / `wallets`）與實體物品（`item_templates` / `inventories`）雙軌切分**
    - **世界貨幣定義（`currencies`）**：綁定 `world_id` 自由定義該世界之 0～N 種流通幣制（`denominations JSON` 定義階級與多語系標籤，支援多王國貨幣、星際信用點；無貨幣世界可完全留空不啟用）。
@@ -269,7 +273,13 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 2. **純文字沉浸交易、防注入授權邊界與失敗轉旁白**
    - **移除 UI 交易／給予彈窗**：所有交易、贈與、消耗與裝備使用皆以純文字輸入完成，保留情感與文學張力（玩家僅可於唯讀個人卡／行囊檢視自身持有資產，不可手動增減，亦嚴禁對玩家顯示 NPC 錢包與背包）。結算成功後透過 WebSocket 僅向本人角色推播資產更新事件（如 `assets_updated`），即時刷新左側唯讀面板。
    - **Layer 2 兩段式經濟指令萃取**：沿用 `AssetOpType` Enum（`none` / `transfer_currency` / `give_item` / `use_item` / `drop_item` / `pick_up_item`，消耗／使用／穿戴統一走 `use_item`）；`intent_type == asset_action` 時由輕量 JSON Extractor 萃取金額、物品、對象與情感標籤。
-   - **Layer 1 ACID 結算、防死鎖與所有權授權邊界**：交由 Layer 1 開啟 TiDB Transaction（雙方同時上鎖依 `(owner_type, owner_id, currency_id)` 字典序執行 `SELECT ... FOR UPDATE` 防死鎖）驗證餘額與物品；**嚴格驗證所有權（玩家發言僅能主動處分 `from_type == "character" && from_id == current_character_id`，絕不可藉由 Prompt Injection 從 NPC 帳戶扣款）**。**僅在「同回合玩家剛付款需找零」或「Layer 2 / NPC 意圖層明確決定主動贈與／交易交付」且經後端規則驗證時**，才允許從 NPC 帳戶原子轉出；因 NPC 錢包對玩家 100% 隱藏，現階段作為不揭露數字的後端狀態池。
+   - **Layer 1 ACID 結算、防死鎖與共創物品「曾經存在過」守恆規則（`BOB-34` 修訂）**：交由 Layer 1 開啟 TiDB Transaction（雙方同時上鎖依 `(owner_type, owner_id, currency_id)` 字典序執行 `SELECT ... FOR UPDATE` 防死鎖）驗證餘額與物品，防範 Prompt Injection 任意掠奪錢包或違禁造物：
+     - **貨幣轉移與世界觀守門**：玩家發言不可透過 Prompt Injection 任意從 NPC 錢包扣款（僅限主角自付、同回合找零或 Layer 2 / NPC 意圖層明確決定支付）；所有物品登場與交付必須先通過 `WorldPack.genre_rules.forbidden_concepts`（涵蓋虎式坦克、戰車、現代熱兵器、電子產品等跨時代詞彙）與 Layer 2 語意守門。
+     - **以「曾經存在過（Existence & Provenance History）」為基準點**：
+       1. **曾持有且仍在身**：若該 NPC 履歷中持有該具名物品（如金塊 `gold_bar` 或既持有道具），於星歷時間 `T` 交付後走 Layer 1 ACID 原子轉移至主角名下，並 Append 寫入 `world_entity_states`（押上交出星歷時間 `T`、原持有者與接收者）。
+       2. **曾經持有但已交出／消耗／失蹤**：若該 NPC 曾經擁有過該物品（例如金塊），但已於較早或同一星歷時間 `T1 <= T` 送出或消耗，後續再次向同一位 NPC 索取同一物品時，**Layer 1 強制擋掉（不可重複領取或憑空再生第二份）**。
+       3. **原本從未存在且合規**：若該 NPC 履歷中從未擁有過該物品，而玩家配合劇情寫出合理登場與交付（例如「從懷裡摸出一把生鏽匕首遞給我」），Layer 1 配合劇情於該 NPC 名下**鑄造生成該物品並押上星歷時間 `T`**，隨即執行 ACID 原子轉移交給主角，並同步記錄交出時間與對象；自該時點起該物品即納入「曾經存在並已交出」守恆履歷，之後便不可再重複索取。（店家日常營業供應之非追蹤消耗品如酒館熱湯、麥酒仍依正常商業買賣與營業補貨處理。）
+     - **已交出物品後續追問之「NPC 性格驅動回應」**：當較晚時間 `T2 >= T1` 有角色向已交出該物品的 NPC 再次索取或追問時，系統查詢該物品之已交出履歷（含交出星歷時間 `T1` 與接收對象）並注入該 NPC 推論語境（嚴守 `§2.1` / `§3.1` 姓名隔離：若該 NPC 未知曉接收者本名，僅能以外貌特徵指代，嚴禁洩漏未公開姓名），由 NPC 依據自身 **6 維度性格屬性**（`directness`、`suspicion`、`altruism`、`courage`、`surface_persona`）與關係好感度自主決定對話反應（如坦白告知交給誰了，或不願透露已經交出去）。
    - **餘額／物品不足轉失敗旁白**：驗證失敗時直接 Rollback，**嚴禁跳出系統報錯視窗**，改由系統生成「失敗旁白」（如「你翻遍口袋卻湊不出 50 銅幣」）寫入故事流並交由在場 NPC 順勢反應。
 3. **物品離手後的自主命運生命週期（地點＋放置狀態＋動態 NPC 拾取／搶奪＋終結，`BOB-22` 定案）**
    - **全生命週期不斷鏈 Append（`is_trackable = true`）**：凡可追蹤物品於初始取得／創角發放與回填（`acquired`）、交易／贈與易主（`transferred`）、裝備／使用／消耗（`used` / `consumed`）、拆堆（`split_out`）、離手放置（`dropped` / `placed`）、撿回（`picked_up`）、保養（`maintained`）與熔毀（`melted`）時，均須於同一 TiDB Transaction 內同步 Append 寫入 `world_entity_states`（`entity_type = 'item'`、`entity_id = inventory_id`、`effective_star_timestamp`、`state_payload` 含 `from_owner` / `to_owner` 等）。可堆疊追蹤物採**方案 A（實體分批獨立列留存＋UI 同類彙總顯示）**：部分拆分新建列時於 `state_payload` 記錄 `parent_inventory_id` 與 `split_quantity`（預留 `source_items` 結構相容未來合堆）。

@@ -103,15 +103,17 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
      - **既有 NPC 跨場景指代消歧與禁止覆蓋 LLM 空白生角（`BOB-27` 定案）**：場景轉場 Prompt 須一併提供「同區近期互動或暫時離場的 NPC 名單」供指代消歧（例如玩家說「精靈依然在門口等」應再啟用並移動既有的「美麗的精靈」至當前地點，而非重覆生角）；當 LLM 已看過在場／近期名單並明確回傳 `spawned_npcs: []` 時，**嚴禁再用正則 `heuristicNPCFallback` 強制覆蓋生角**；離線 fallback 亦須排除「依然／正在／還在／等／睡著」等狀態動詞長句，不可把敘事子句誤當 NPC 名字。
      - **群體漸進式展開（先 1 位代表，互動時再補建其餘成員）**：遇複數群體描述（如「一桌矮人」、「幾位年輕的農夫」）時，**初登場先建立 1 位代表性 NPC**（註記其所屬群體與同桌／同行成員情境），**待玩家實際與該代表或該群體互動時，再動態補建該群體剩下的同伴 NPC**（各具獨立外觀、性格與 `(npc_id, target_character_id)` 認知表）；唯有敘事當下即明確分別描寫不同個體時才直接各別建檔。
      - **世界觀與認知隔離護欄**：所有動態建立之 NPC 皆須嚴格遵守當前 `WorldPack` 世界觀與認知隔離鐵則（初始僅見玩家公開外觀，不預載未知姓名、年齡或隱藏能力）。
-4. **NPC 側欄資訊隔離與寫實風格多頭像 Append-Only 星歷時間軸**
-   - **側欄與介面資訊隔離**：在場 NPC 卡片與對外介面嚴禁在玩家未得知前提前曝光隱藏職業（`rpg_class`）、6 維度數值、好感度數值、`surface_persona`、`internal_thought`、人生目標（`life_goal`）、內在人設（`persona_prompt`）、NPC 錢包與背包以及未得知之真實姓名／年齡；僅顯示肉眼第一眼可見之外觀摘要（`appearance_summary`）、種族與外顯狀態標記（同行中／尚未搭話）。已公開或具稱謂之 NPC 優先依後端下發的 `translations[locale]`（查無再 fallback）顯示本地化名稱；未得知姓名的動態 NPC 於側欄僅顯示基於外貌之稱呼（如「角落的銀髮女精靈」）。
-   - **統一寫實攝影風格、直式全身立繪與 R2 星歷時間軸（`npc_avatars`）**：Storing 中世紀世界全站角色視覺統一採用 **寫實攝影風（Realistic Medieval Photography，以已調校驗證之 ComfyUI 寫實工作流與分層正負向基底為準）** 之 **直式全身立繪（`VisualPresetFullBody` `768×1344`，9:16 長比例，完整呈現全身服飾、武器、四肢與半人馬／龍人等非人種族尾巴）**；所有 NPC 圖片（含既有與動態登場 NPC）**統一儲存於 Cloudflare R2 並透過同一套 `npc_avatars` Append-Only（只增不刪）星歷時間軸邏輯解析**（不落容器本地磁碟；雲端備援生圖亦對齊寫實攝影提示詞基底）。前端採「單圖雙用」：側欄與對話氣泡預設以 `object-fit: cover; object-position: center 14%` 裁切呈現頭像，點擊頭像可展開全身立繪 Lightbox（`object-fit: contain`，完整檢視全身並於多張 `<= T` 紀錄時切換歷代造型，嚴守資訊隔離）。
+4. **角色與 NPC 側欄資訊隔離與寫實風格多頭像 Append-Only 星歷時間軸（`actor_avatars` 單一真源）**
+   - **側欄與介面資訊隔離**：在場 NPC 卡片與對外介面嚴禁在玩家未得知前提前曝光隱藏職業（`rpg_class`）、6 維度數值、好感度數值、`surface_persona`、`internal_thought`、人生目標（`life_goal`）、內在人設（`persona_prompt`）、NPC 錢包與背包以及未得知之真實姓名／年齡；僅顯示肉眼第一眼可見之外觀摘要（`appearance_summary`）、種族與外顯狀態標記（同行中／尚未搭話）。已公開或具稱謂之 NPC 優先依後端下發的 `translations[locale]`（查無再 fallback）顯示本地化名稱；未得知姓名的動態 NPC 於側欄僅顯示基於外貌之稱呼（如「角落的銀髮女精靈」）。同場相遇之其他玩家角色亦嚴守相同隔離原則：互相告知姓名前僅顯示公開外觀稱呼與 `<= T` 人像，嚴禁洩漏未公開本名、年齡、隱藏職業、能力或行囊。
+   - **統一寫實攝影風格、直式全身立繪與 R2 星歷時間軸（`actor_avatars`，`BOB-35` 升級整合）**：Storing 中世紀世界全站角色（含**玩家角色 `character`** 與 **既有／動態登場 `npc`**）視覺統一採用 **寫實攝影風（Realistic Medieval Photography，以已調校驗證之 ComfyUI 寫實工作流與分層正負向基底為準）** 之 **直式全身立繪（`VisualPresetFullBody` `768×1344`，9:16 長比例，完整呈現全身服飾、武器、四肢與非人種族特徵）**；所有角色圖片**統一儲存於 Cloudflare R2，並於資料庫與前後端全面整合為單一 `actor_avatars`（`actor_type = 'npc' | 'character'`、`actor_id`）Append-Only（只增不刪）星歷時間軸與單一解析器**（不維護兩套重複人像表或解析邏輯，不落容器本地磁碟；雲端備援生圖亦對齊寫實攝影提示詞基底）。前端採「單圖雙用」：側欄與對話氣泡預設以 `object-fit: cover; object-position: center 14%` 裁切呈現頭像，展開全身立繪 Lightbox（`object-fit: contain`）可完整檢視全身並於多張 `<= T` 紀錄時切換歷代造型（嚴守資訊隔離）。
    - **純外顯生圖、不可變身體基底、可變穿著與即時場景背景分離約束**：生圖 Prompt 僅納入肉眼第一眼可見之公開特徵，嚴禁寫入未公開姓名、真實年齡（自動過濾年齡數字與詞彙）、隱藏職業或秘密背景，並過濾 `camera`/`lens`/`DSLR` 等器材字眼；並嚴格切分三層外顯資料：
-     - **`npcs.appearance_seed_prompt`（不可變先天／永久身體特徵）**：僅記錄性別、種族、身高體格、膚色、五官輪廓、髮色髮型、瞳色與永久傷疤／胎記／紋身（搭配固定 `visual_seed` 鎖定角色本體）；**嚴禁寫入衣服、鎧甲、斗篷等可變穿著、隨身武器／裝備或場景背景**。
-     - **`npc_avatars.appearance_delta`（當下可變穿著、裝備與即時外顯狀態）**：初登場與後續換裝／增減裝備／受傷時，皆將當下的穿著（含未著衣／部落裝扮）、隨身武器與神情忠實寫入 `appearance_delta`（嚴禁 LLM 腦補未提及的鎧甲或服飾），確保角色換裝或卸甲時不與舊穿著衝突。
-     - **即時場景背景（動態注入、不污染主表）**：每次產圖（初登場）或外觀異動重產時，皆動態讀取當下 `SceneSnapshot`（地點、天氣、時辰、建築狀態與地點視覺基底）拼入 `background setting: ...`，不另開 DB 欄位也不回寫 `appearance_seed_prompt`，僅連同完整生圖詞留存於 `npc_avatars.visual_prompt` 供除錯追蹤。
-   - **觸發時機與防呆（每回合背景檢查＋單 Worker 序列接力）**：僅於初登場（尚無頭像）或劇情明確發生持續性外顯變化（換裝、增減武器裝備、留下傷疤等）時非同步背景生成並追加紀錄；採「每回合背景檢查＋單 Worker 並發數 1 序列接力」排程，避免並發打爆 VRAM 與生圖配額。同回合若動態建檔多位新 NPC（單回合最多 3 位），依序補產每位初登場頭像並逐張廣播；既有 NPC 之劇情外顯變化重產每回合最多觸發 1 次；若因額度上限或暫時異常導致新 NPC 仍為 0 張頭像，於後續回合檢查時自動惰性補齊（押上初始登場星歷時間）。日常動作（舉杯、點頭等）不觸發重產，並受單一 NPC 冷卻與全域生圖上限保護。
-   - **星歷時間因果隔離（`effective_star_timestamp <= T`）**：在場 NPC 頭像與新對話依玩家角色當前星歷時間 `T` 截斷解析（後端只下發 `effective_star_timestamp <= T` 之最新頭像，絕不把未來頭像預先傳給較早時間點玩家）；歷史對話氣泡依該則訊息發話當下的 `msg.star_timestamp` 顯示當時造型。
+     - **`npcs.appearance_seed_prompt` / `player_characters.appearance_seed_prompt`（不可變先天／永久身體特徵）**：僅記錄性別、種族、身高體格、膚色、五官輪廓、髮色髮型、瞳色與永久傷疤／胎記／紋身（搭配固定 `visual_seed` 鎖定角色本體）；**嚴禁寫入衣服、鎧甲、斗篷等可變穿著、隨身武器／裝備或場景背景**。
+     - **`actor_avatars.appearance_delta`（當下可變穿著、裝備與即時外顯狀態）**：初登場／創角定案與後續換裝／增減裝備／受傷時，皆將當下的穿著（含未著衣／部落裝扮）、隨身武器與神情忠實寫入 `appearance_delta`（嚴禁 LLM 腦補未提及的鎧甲或服飾），確保角色換裝或卸甲時不與舊穿著衝突。
+     - **即時場景背景（動態注入、不污染主表）**：每次產圖（初登場／創角定案）或外觀異動重產時，皆動態讀取當下 `SceneSnapshot`（地點、天氣、時辰、建築狀態與地點視覺基底）拼入 `background setting: ...`，不另開 DB 欄位也不回寫 `appearance_seed_prompt`，僅連同完整生圖詞留存於 `actor_avatars.visual_prompt` 供除錯追蹤。
+   - **觸發時機、玩家人像優先權與防呆（每回合背景檢查＋單 Worker 序列接力）**：
+     - **玩家角色（`character`）**：依 `§2.1` 唯讀鎖死鐵則，**不開放玩家手動上傳圖片或手動重繪**，亦不在「進階創角預覽」階段先繪圖以免未定案浪費 VRAM；於確認建立角色（`POST /v1/characters`）後立即允許進場（未完圖前左側顯示沉浸式羊皮紙剪影微光佔位圖），非同步生成第 1 張全身立繪並透過 WS 無縫切換；故事進行中由 Layer 4 `extractor.go` / 經濟結算偵測到明確 `visible_equipment` 異動或持續性 `appearance_notes` 外顯變化時，自動追加新一筆 `actor_avatars` 紀錄並廣播更新。
+     - **排程與優先權**：僅於初登場／創角（尚無頭像）或劇情明確發生持續性外顯變化（換裝、增減武器裝備、留下傷疤等）時非同步背景生成並追加紀錄；採「每回合背景檢查＋單 Worker 並發數 1 序列接力」排程避免打爆 VRAM，其中**玩家角色人像（尤其創角首張）於共用 `lock:gpu:win11` 排隊中享有較高優先權與保護配額**，避免被大量動態路人 NPC 搶光當日生圖額度。同回合動態建檔多位新 NPC（單回合最多 3 位）依序補產；既有角色或 NPC 之劇情外顯變化重產每回合最多觸發 1 次並受冷卻與全域上限保護；若因額度或異常尚未生出首張圖，後續回合檢查自動惰性補齊。日常動作（舉杯、點頭等）不觸發重產。
+   - **星歷時間因果隔離（`effective_star_timestamp <= T`）**：自己左側身份卡顯示自己當前最新（`<= T`）造型；在場 NPC、相遇之其他玩家角色頭像及歷史對話氣泡，一律依觀察者星歷時間 `T` 與發話當下 `min(msg.star_timestamp, viewerStarTimestamp)` 截斷解析（後端只下發 `effective_star_timestamp <= T` 之紀錄，絕不把未來換裝或受傷造型劇透給較早時間點的玩家）。
 
 ---
 
@@ -163,11 +165,16 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
      - `extended`（`+15 分鐘`：吃一頓飯、談妥一場買賣、短途步行轉場）
      - `long_activity`（`+30 分鐘`：長談議事、處理委託事務、城區內移動）
    - **第三層（兜底微推進）**：當 Decision 2 判定為 `instant`（`+0 分鐘`），或當 Decision 2 不可用（走零成本快篩或降級至 `FallbackStreamer`）時，將**玩家發言、NPC 回覆、`action_only` 與 `narrator` 全部計入**，每累積 **3 則**自動推進 **`+1 分鐘`** 並同步更新角色時間線與場景時鐘（只要當回合已有推進 `>= 1 分鐘`，計數即歸零重算）。
-5. **多玩家角色時間線綁定、因果隔離與跨玩家痕跡傳承（Timeline Causality & Cross-Player Traces）**
+5. **多玩家角色時間線綁定、因果隔離、跨玩家痕跡傳承與同場即時相遇（Timeline Causality & Co-located Encounter，`BOB-35` 擴充）**
    - 當前星歷時間**綁定於各角色的個人時間線（`starting_star_time` 與 `current_star_time`）**，而非由單一房間的全域年份互相覆蓋；不同玩家（及同帳號下不同角色）於建立角色時必選各自的起始星歷時間與年齡（不限年齡上限，出生星歷由起始星歷減去年齡反推；星歷每推進滿 1 年，角色年齡自動 `+1`），可從各自（包含較早）的星歷時間點展開故事並經過同一地點。
    - 所有身分卡異動、NPC 認知紀錄與場景玩家痕跡，**一律必須記錄確切的星歷時間點**（並以可比較的 Canonical 星歷時間戳記排序）。
-   - **因果隔離（禁止未來劇透）**：當角色處於星歷時間點 `T` 時，NPC 與場景僅能檢索及提及發生於 `star_time <= T` 的過往玩家痕跡與 `npc_character_knowledge`，絕不向較早時間線的角色洩漏未來時間線事件。
+   - **因果隔離（禁止未來劇透）**：當角色處於星歷時間點 `T` 時，NPC、場景與其他玩家人像僅能檢索及提及發生於 `star_time <= T` 的過往玩家痕跡、`npc_character_knowledge` 與 `actor_avatars`，絕不向較早時間線的角色洩漏未來時間線事件或未來造型。
    - **事後痕跡與傳聞承接**：當玩家 B 於較晚的星歷時間點（`T_B >= T_A`）經過同一地點或遇見同一位 NPC 時，NPC 可依當時（`T_A`）的星歷記憶自然提起玩家 A 留下的事蹟與痕跡，確保多玩家共享世界的故事線流暢連貫。
+   - **同地線上多玩家即時相遇與時間同步（`BOB-35` 定案）**：
+     - **相遇成立條件（僅限線上、支援同帳號多角）**：當多位**線上活躍中（Active WS 連線）**的玩家角色（含同一帳號切換／多開之不同角色）處於同一 `world_id` 且精準比對為同一 `location_id`（嚴守室內／外子地點隔離），且彼此星歷時間差 **`|T_A - T_B| <= 60` 分鐘**時，自動判定成立同場相遇共處群組。
+     - **向前對齊時間（只進不退）**：相遇成立當下統一將同組角色同步至較晚星歷 **`T_sync = max(T_A, T_B)`**（嚴禁倒流覆寫已發生的較晚時間線事件）；共處期間內，無論各玩家是否點擊彼此頭像展開對話，**所有同場共處角色的星歷時間皆保持全域同步推進**。
+     - **點擊頭像開啟對話與未點隔離（Opt-in Dialogue）**：左側在場名單會以高亮可點擊樣式顯示同場相遇的其他玩家角色（互通姓名前僅顯示公開外觀稱呼與 `<= T` 頭像）。**未點擊對方頭像前，雙方在訊息流上互不可見（看不到對方的對話與對方單獨對 NPC 的對話），僅同步星歷時間**；點擊對方頭像開啟對話後，僅從點擊建立對話的當下起顯示彼此後續現場訊息（不回溯顯示相遇前或點擊前的私人舊對話），對方發言嚴格由真人玩家親自回覆（AI 絕不代演），且在場 NPC 預設維持沉默旁觀（`silent_observe`），僅於對話直接牽動 NPC 或環境時才反應。
+     - **離開與大幅時間跳轉解除同步**：任一角色移動離開該地點，或發起大幅時間跳轉（跳轉確認／跨越多小時以上跳躍）時，僅將該離開或跳轉角色切離共處群組恢復獨立時間線（避免拖曳其他玩家前往未來）；留駐原地的其餘玩家角色繼續維持同步。
 6. **世界物件時間軸、場景圖片時間軸、先到先得與世界規則因果阻擋（`BOB-18` 定案）**
    - **萬物皆有時間與狀態（`locations` ＋ `world_entity_states`）**：建立 `locations`（含 `world_id`、`region_id`、`canonical_name`、`translations JSON`、`aliases JSON`、`security_level`、`traffic_level`、`environment_type`、`default_status`、`is_dynamic`）與統一 Location Resolver 支援動態探索新地點；所有追蹤中之世界實體（`location` / `object` / `item` / `npc` / `faction`）以 **Append-Only 時間軸（`world_entity_states`）** 記錄 `status`、`prerequisite_status`、`state_payload`、雙語摘要（`summary_en` / `summary_original` / `source_locale`）、`is_major_event` 與 `effective_star_timestamp`（查無 `<= T` 紀錄時一律視為基準狀態如 `intact`）。
    - **先到先得（First-Write-Wins）、TiDB 併發行鎖與較晚時間重建**：Transaction 內先對對應父列／實體鎖列執行 `SELECT ... FOR UPDATE` 確保同時間線首次寫入嚴格「先到先得」。若玩家 A 先在時間點 `T_A`（例如今天）寫下「燒毀港邊酒館（`ruins`）」，則其他玩家於同時間或更晚時間點（`T_B >= T_A`）不可憑空捏造與既定狀態矛盾的故事（例如聲稱酒館此刻生意興隆），入場與純聊天亦載入 `<= T` 實體狀態注入 `FactNotes` 與 `SceneSnapshot`，讓 GM／NPC 依既定事實反應；但允許玩家在**更晚的時間點（`T_C > T_A`）**透過故事推進重建（`ruins` ➔ `rebuilding` ➔ `rebuilt`）。
@@ -290,5 +297,5 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 2. **小說化排版與自動分章**
    - 呈現方式比照小說（整合旁白、動作、台詞交錯，非聊天室氣泡），並依地點轉換、星歷時間推進或重大事件自動切分章節，由背景輕量 AI 生成多語系章節標題。
 3. **資料結構相容與資訊隔離**
-   - 保留既有 `chat_messages`（不破壞 ULID 游標分頁與雙引擎壓測 OpenAPI 契約），擴充 `entry_type` / `chapter_id`，並新增 `chapters` 與 `story_participants` 多對多關聯表以支援任意角色／NPC 視角檢索而不重複存文。
+   - 保留既有 `chat_messages`（不破壞 ULID 游標分頁與雙引擎壓測 OpenAPI 契約），擴充 `entry_type` / `chapter_id`，並新增 `chapters` 與 `story_participants` 多對多關聯表以支援任意角色／NPC 視角檢索而不重複存文。玩家角色與 NPC 故事書封面／章節人像統一透過 `actor_avatars` 依 `effective_star_timestamp <= T`（章節則依 `chapter.start_star_timestamp`）解析呈現。
    - 公開故事書僅呈現已發生的公開敘事，**嚴禁曝光 NPC `internal_thought`、未公開秘密與隱藏系統數值**。

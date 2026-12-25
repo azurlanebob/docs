@@ -241,7 +241,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 1. **嚴禁程式／工程術語外洩至玩家介面（Zero Out-of-World Jargon）**
    - 玩家主介面（包含下拉選單、標籤、按鈕、提示文案、狀態列與對話框）**禁止直接出現** `offset`、`Append-Only`、`scene.update`、`WSS`、`WebSocket`、`JSON`、`HTTP`、`Enum`、`API`、`null`、`undefined` 或任何原始欄位名／內部事件名，亦**不應出現規格討論過程的工程詞彙**（例如創角送出按鈕應為「建立角色並啟用」，而非「鎖定創角」）。
-   - 所有系統機制必須轉譯為符合中世紀奇幻世界觀的敘事語彙（例如：「永不抹除的冒險履歷」、「酒館傳訊連線中」、「述說中…」）。
+   - 所有系統機制必須轉譯為符合中世紀奇幻世界觀的敘事語彙（例如：「永不抹除的冒險履歷」、「故事傳訊連線中」、「述說中…」）。
 2. **曆法與歷史紀年必須符合世界觀語境（禁止顯示 `offset` 與負數年份）**
    - 王國曆法下拉選單不可顯示 `offset -1000` 等工程公式，應顯示世界內紀年說明與當前換算年分（例如：`奧瑞恩王國曆（奧瑞恩曆 100 年）` 或 `奧瑞恩王國曆（奧瑞恩建國前 100 年）`）。
    - 換算當地年份 `localYear = starYear + year_offset` 時：

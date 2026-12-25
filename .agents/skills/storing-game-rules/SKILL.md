@@ -29,10 +29,13 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 2. 玩家身份卡鐵則（全面鎖死、純故事驅動、只增不刪）
 
-*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-7` ➔ `BOB-19` 進階敘事創角與動態種族擴充 ➔ `BOB-32` 玩家身份卡簡化定案)*
+*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-7` ➔ `BOB-19` 進階敘事創角與動態種族擴充 ➔ `BOB-32` 玩家身份卡簡化定案 ➔ `BOB-38` Suspected 玩家自主裁決與抽取防污染定案)*
 
 1. **定案後全面鎖死唯讀（不可手動竄改或刪除）**
    - 角色建立完成後，玩家**不可手動輸入、修改或刪除**身份卡上的任何能力、職業、裝備、金錢、稱號或小傳；前端僅提供**唯讀身份卡／行囊檢視**與**「建立新角色」流程**；後端 `laravel-api` 須鎖住玩家端直接改卡（停用／拒絕手動 `PATCH` 改寫身份卡），僅允許後端系統規則、Layer 1 硬邏輯結算與劇情抽取流程異動。
+   - **唯一例外——`suspected` 條目玩家自主裁決（`BOB-38` 定案，身份卡與 NPC 認知解耦原則）**：玩家 `identity_card`（出身、稱號、能力、被動、行囊、小傳）本質上是供玩家整理與記錄角色定位的結構，**與 `npc_character_knowledge`（NPC 獨立認知）架構解耦**（NPC 對話僅依公開外觀 `visibility_profile`、實體經濟／行囊與各自 `npc_character_knowledge` 反應；僅 `layer3_performer` 防劇透遮罩與 `extractor` 上下文比對會讀取身份卡）。因此唯讀鎖死鐵則僅嚴格保護 `confirmed` 與 `historical` 紀錄（對其手動改刪維持回傳 `403`）；針對狀態為 `suspected` 之待確認條目，開放角色擁有者透過專屬裁決 API（如 `POST /v1/characters/{id}/suspected-entries/resolve`）與 UI 雙入口（左側欄 `疑似 ▾` 快捷氣泡 ＋ `CharacterCardModal` 行內二次確認）自主裁決：
+     - **保留（移除疑似）**：將該筆 `suspected` 條目轉為 `confirmed`（同步移除 `suspected_fields` 標記並寫入確認事件至 `card_history`），但**不改動或覆寫任何 NPC 既有的 `npc_character_knowledge` 記憶**。
+     - **刪除誤判**：從 `identity_card`／`visible_equipment`、`suspected_fields` 與對應 `card_history` **真實刪除**該筆誤判（若刪除 `names` 導致失去有效名字且曾覆寫 `player_characters.name`，自動回退至其餘有效名字或世界預設稱呼「無名旅人」）；同時**精準連帶清理** `npc_character_knowledge` 中同角色同世界下 `(is_suspected = true OR fact_category = 'suspicion')` 且內容吻合該誤判詞條的紀錄，不影響其他正常 NPC 記憶。
    - **角色名稱與隱藏原則**：若採預設白名單快速創角未指定名稱，開局統一由系統賦予「無名旅人（`nameless_traveler`）」（不使用 Google 帳號名稱預填）；若透過「進階自然語言創角」自取本名（如「亞瑟」），允許寫入 `player_characters.name` 與個人身份卡 `identity_card.names` 供玩家本人檢視，但**開局不寫入任何 `npc_character_knowledge`，對所有 NPC 依然 100% 隱藏**（`go-chat` 訊息紀錄與 Prompt 對未獲認知之 NPC 一律以 `WorldPack.ActorFallbackLabel()` 旅人隔離），必須於故事中親口告知或由他人轉述後才寫入 NPC 認知表。
 2. **雙軌創角流程：動態種族清單 ＋ 快速白名單範本 ＋ 可展開「進階自然語言創角」**
    - **模式 A（預設快速白名單＋動態世界種族）**：創角介面優先動態讀取後端 `WorldPack.races`（基底 7 族起跳，本地白名單僅作離線 fallback），挑選 **NPC 第一眼肉眼可見的外顯特徵**（開局身分範本、外貌風格預設 `一般長相`、體形、性別、種族）：
@@ -67,11 +70,11 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - **左側「玩家身份卡」側欄與「查看詳情」呈現規範（`BOB-32` 定案）**：
      - 左側「玩家身份卡」側欄之「公開外觀（`visible_equipment`）」與「身份與經歷（`names`／`origins`／`titles`／`skills`／`passives`／`items`）」**僅顯示現行有效項目（`confirmed` ＋ `suspected`）**，隱藏已標記為過往（`historical`）的刪除線項目；其中「身份與經歷」依星歷／建立時間**由新到舊**排序後顯示**最新 10 個**（超出時保留 `+N 項` 提示），最下方故事背景形容（`backstory`）完整保留。
      - 「查看詳情」彈窗（`CharacterCardModal`）**預設僅顯示現行有效項目**，並提供**「查看過往紀錄」摺疊展開開關（預設收合）**以供查閱 `historical` 項目與 `card_history` Append-Only 時間軸履歷，兼顧版面簡潔與歷史追溯鐵則。
-     - 故事抽取引擎（`go-chat` `extractor.go`）須拆分頓號／逗號串接之 `visible_equipment` 詞條，並過濾純身體／外觀描述（歸入 `appearance_notes`）避免重複寫入公開裝備欄。
+     - 故事抽取引擎（`go-chat` `extractor.go`）須嚴格隔離「主角本人 vs 其他在場 NPC／旁白」，禁止把他人外觀、遭遇或身體裸露狀態抽成主角 `titles`／`visible_equipment`；`markOrAddSuspected` 移除 `default -> Titles` 隱式歸類且 `suspicions` **嚴禁憑空在身份卡新增原本不存在的條目**（若卡片無該條目僅能寫入高疑心 NPC 的 `npc_character_knowledge`）。同時須拆分頓號／逗號串接之 `visible_equipment` 與 `items` 詞條，過濾純身體／外觀描述（歸入 `appearance_notes`）與人物／NPC／護衛詞條避免誤入 `items`，並停止在 `field === 'name'` 時把自報姓名鏡像重複寫入 `card.Titles`。
 5. **疑似／矛盾項目標記「懷疑屬性（Suspected）」**
    - 當玩家對不同 NPC 報出多個名字、或出現未證實／彼此矛盾的設定（例如外觀陰暗卻自稱聖騎士）時：
      - **全部保留列出**，但加上「懷疑／未確認（`suspected`）」狀態屬性；
-     - 前端以明顯視覺區分（例如**灰階標示**）呈現其不明確狀態。
+     - 前端以明顯視覺區分（例如**灰階標示**）呈現其不明確狀態，並依 `§2.1` 例外條款提供玩家自主「保留（移除疑似）」或「刪除誤判」之裁決入口（`confirmed` 與 `historical` 維持唯讀鎖死）。
 
 ---
 

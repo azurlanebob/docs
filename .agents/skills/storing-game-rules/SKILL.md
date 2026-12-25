@@ -29,13 +29,17 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ## 2. 玩家身份卡鐵則（全面鎖死、純故事驅動、只增不刪）
 
-*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-7` ➔ `BOB-19` 進階敘事創角與動態種族擴充 ➔ `BOB-32` 玩家身份卡簡化定案 ➔ `BOB-38` Suspected 玩家自主裁決與抽取防污染定案)*
+*(演進來源：`BOB-5` ➔ `BOB-6` ➔ `BOB-7` ➔ `BOB-19` 進階敘事創角與動態種族擴充 ➔ `BOB-32` 玩家身份卡簡化定案 ➔ `BOB-38` 身份與經歷條目清理及 `suspected` 裁決例外定案)*
 
-1. **定案後全面鎖死唯讀（不可手動竄改或刪除）**
-   - 角色建立完成後，玩家**不可手動輸入、修改或刪除**身份卡上的任何能力、職業、裝備、金錢、稱號或小傳；前端僅提供**唯讀身份卡／行囊檢視**與**「建立新角色」流程**；後端 `laravel-api` 須鎖住玩家端直接改卡（停用／拒絕手動 `PATCH` 改寫身份卡），僅允許後端系統規則、Layer 1 硬邏輯結算與劇情抽取流程異動。
-   - **唯一例外——`suspected` 條目玩家自主裁決（`BOB-38` 定案，身份卡與 NPC 認知解耦原則）**：玩家 `identity_card`（出身、稱號、能力、被動、行囊、小傳）本質上是供玩家整理與記錄角色定位的結構，**與 `npc_character_knowledge`（NPC 獨立認知）架構解耦**（NPC 對話僅依公開外觀 `visibility_profile`、實體經濟／行囊與各自 `npc_character_knowledge` 反應；僅 `layer3_performer` 防劇透遮罩與 `extractor` 上下文比對會讀取身份卡）。因此唯讀鎖死鐵則僅嚴格保護 `confirmed` 與 `historical` 紀錄（對其手動改刪維持回傳 `403`）；針對狀態為 `suspected` 之待確認條目，開放角色擁有者透過專屬裁決 API（如 `POST /v1/characters/{id}/suspected-entries/resolve`）與 UI 雙入口（左側欄 `疑似 ▾` 快捷氣泡 ＋ `CharacterCardModal` 行內二次確認）自主裁決：
-     - **保留（移除疑似）**：將該筆 `suspected` 條目轉為 `confirmed`（同步移除 `suspected_fields` 標記並寫入確認事件至 `card_history`），但**不改動或覆寫任何 NPC 既有的 `npc_character_knowledge` 記憶**。
-     - **刪除誤判**：從 `identity_card`／`visible_equipment`、`suspected_fields` 與對應 `card_history` **真實刪除**該筆誤判（若刪除 `names` 導致失去有效名字且曾覆寫 `player_characters.name`，自動回退至其餘有效名字或世界預設稱呼「無名旅人」）；同時**精準連帶清理** `npc_character_knowledge` 中同角色同世界下 `(is_suspected = true OR fact_category = 'suspicion')` 且內容吻合該誤判詞條的紀錄，不影響其他正常 NPC 記憶。
+1. **定案後全面鎖死唯讀（不可手動竄改或編輯，僅限規定範圍內刪除誤判）**
+   - 角色建立完成後，玩家**不可手動輸入或編輯**身份卡上的任何能力、職業、裝備、金錢、稱號或小傳；前端僅提供**唯讀身份卡／行囊檢視**與**「建立新角色」流程**；後端 `laravel-api` 須鎖住玩家端手動 `PATCH` 改寫身份卡，僅允許後端系統規則、Layer 1 硬邏輯結算與劇情抽取流程寫入。
+   - **例外與清理邊界——`suspected` 裁決與「身份與經歷」誤判刪除（`BOB-38` 方案 2 定案，身份卡與 NPC 認知解耦原則）**：玩家 `identity_card` 之「身份與經歷」（`names`、`origins`、`titles`、`skills`、`passives`、`items`）本質上是供玩家整理與記錄角色定位的筆記結構，**與 `npc_character_knowledge`（NPC 獨立認知）及實體經濟行囊 `inventories` 架構解耦**（NPC 對話僅依公開外觀 `visibility_profile`、實體經濟／行囊與各自 `npc_character_knowledge` 反應；僅 `layer3_performer` 防劇透遮罩與 `extractor` 上下文比對會讀取身份卡）。因此嚴格區分「公開外觀裝備／過往正史」與「現行私人筆記」之鎖定等級：
+     - **嚴格唯讀鎖死（`403`）**：所有 `status === 'historical'`（過往經歷）、誕生年份／年齡、以及公開外觀裝備 `visible_equipment` 的 `confirmed` 條目維持全面鎖死唯讀，嚴禁手動刪除或修改。
+     - **`suspected` 條目雙選項裁決（含 `visible_equipment` 與私人筆記 6 欄）**：針對狀態為 `suspected` 之待確認條目，開放角色擁有者透過專屬裁決 API（`POST /v1/characters/{id}/suspected-entries/resolve`）與 UI 雙入口（左側欄 `疑似 ▾` 快捷氣泡 ＋ `CharacterCardModal` 行內二次確認）自主裁決：
+       - **保留（移除疑似）**：將該筆 `suspected` 條目轉為 `confirmed`（同步移除 `suspected_fields` 標記並寫入確認事件至 `card_history`），但**不改動或覆寫任何 NPC 既有的 `npc_character_knowledge` 記憶**。
+       - **刪除誤判**：真實刪除該筆誤判紀錄。
+     - **「身份與經歷」現行 `confirmed` 條目開放二次確認刪除（`BOB-38` 方案 2）**：由於系統抽取或歷史資料偶爾會產生直接落為 `confirmed`（白字）的誤判，開放玩家對 `names`、`origins`、`titles`、`skills`、`passives`、`items` 之現行 `confirmed` 條目執行行內二次確認**刪除**（不提供「保留」鈕，亦不開放手動編輯／新增），無須動用 DB 腳本清理舊資料；`visible_equipment` 與所有 `historical` 仍嚴格鎖死。
+     - **刪除實作與精準清理規範**：執行 `delete` 時從 `identity_card`／`visible_equipment`、`suspected_fields` 與對應 `card_history` **真實刪除**該筆條目（若刪除 `names` 導致失去現行名字且曾覆寫 `player_characters.name`，自動回退至其餘有效名字或世界預設稱呼「無名旅人」）；同時**精準連帶清理** `npc_character_knowledge` 中同角色同世界下 `(is_suspected = true OR fact_category = 'suspicion')` 且內容吻合該詞條的誤判紀錄，不影響其他正常 NPC 記憶。
    - **角色名稱與隱藏原則**：若採預設白名單快速創角未指定名稱，開局統一由系統賦予「無名旅人（`nameless_traveler`）」（不使用 Google 帳號名稱預填）；若透過「進階自然語言創角」自取本名（如「亞瑟」），允許寫入 `player_characters.name` 與個人身份卡 `identity_card.names` 供玩家本人檢視，但**開局不寫入任何 `npc_character_knowledge`，對所有 NPC 依然 100% 隱藏**（`go-chat` 訊息紀錄與 Prompt 對未獲認知之 NPC 一律以 `WorldPack.ActorFallbackLabel()` 旅人隔離），必須於故事中親口告知或由他人轉述後才寫入 NPC 認知表。
 2. **雙軌創角流程：動態種族清單 ＋ 快速白名單範本 ＋ 可展開「進階自然語言創角」**
    - **模式 A（預設快速白名單＋動態世界種族）**：創角介面優先動態讀取後端 `WorldPack.races`（基底 7 族起跳，本地白名單僅作離線 fallback），挑選 **NPC 第一眼肉眼可見的外顯特徵**（開局身分範本、外貌風格預設 `一般長相`、體形、性別、種族）：
@@ -74,7 +78,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 5. **疑似／矛盾項目標記「懷疑屬性（Suspected）」**
    - 當玩家對不同 NPC 報出多個名字、或出現未證實／彼此矛盾的設定（例如外觀陰暗卻自稱聖騎士）時：
      - **全部保留列出**，但加上「懷疑／未確認（`suspected`）」狀態屬性；
-     - 前端以明顯視覺區分（例如**灰階標示**）呈現其不明確狀態，並依 `§2.1` 例外條款提供玩家自主「保留（移除疑似）」或「刪除誤判」之裁決入口（`confirmed` 與 `historical` 維持唯讀鎖死）。
+     - 前端以明顯視覺區分（例如**灰階標示**）呈現其不明確狀態，並依 `§2.1` 例外條款提供玩家自主「保留（移除疑似）」或「刪除誤判」之裁決入口（`visible_equipment` 的 `confirmed` 條目與全欄位的 `historical` 條目維持唯讀鎖死，私人「身份與經歷」現行 `confirmed` 條目亦開放二次確認刪除誤判）。
 
 ---
 

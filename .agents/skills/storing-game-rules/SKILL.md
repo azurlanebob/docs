@@ -363,7 +363,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 3. **移動速度、載具 vs 活體坐騎雙軌、`+50%` 快衝與含休息過夜耗時**
    - **雙軌分離（不混表）**：
      - **非活體載具（`inventories` + `item_templates.category = 'vehicle'`）**：收錄馬車、雙輪木車、小舟、雪橇等無生命載具，具 `is_trackable = true`、耐用度 `condition_score` 與 `base_stats`（巡航速度、安全速限與地形適配），可停放於地點（`owner_type = 'location'`）並參與離場風化／防盜推演。
-     - **活體坐騎／隨行生物（`npcs`，`entity_kind = 'creature'`、`can_speak = false`）**：維持動物立繪、自然壽限、6 維度性格與純外部感官表現，並新增 `mobility_profile`（`is_mountable`、`can_fly`、`base_speed_m_per_min`、`sprint_multiplier = 1.5`、`sprint_max_duration_minutes`、`sprint_cooldown_minutes = 1440`）。
+     - **活體坐騎／隨行生物（`npcs`，`entity_kind = 'creature'`、`can_speak = false`）**：維持動物立繪、自然壽限、6 維度性格與純外部感官表現，並新增 `mobility_profile`（`is_mountable`、`can_fly`、`base_speed_m_per_min`、`sprint_multiplier = 1.5`、`sprint_max_duration_minutes`、`sprint_cooldown_minutes = 1440`）。比照自然壽限擲骰模式，生物初登場建檔時依 `WorldPack` 該品種／定位基準速度施加確定性隨機 **`±10%` 個體體質浮動**（取整數 `m/min` 並持久化於 `npcs.mobility_profile`，確保個體穩定不每回合亂跳，僅於側欄隱藏數值並自然體現於結伴同行的取慢速節奏與旅途耗時）。
    - **基準巡航速度與地形係數（外置 `WorldPack`）**：
      - 平常步行 `80 m/min`（`4.8 km/h`；徒步衝刺 `180–330 m/min` 僅限短中程）；旅用馬車約 `11 km/h`；一般乘馬 `300 m/min`（`18 km/h`）；良駒／戰馬 `360 m/min`（`21.6 km/h`）；挽馬／駝獸 `220 m/min`（`13.2 km/h`）；飛行 `1,000 m/min`（`60 km/h`，無視地面阻礙與 `Z` 軸落差）。地形係數：平坦官道 `1.0x`、森林／沼澤 `0.5x–0.6x`、上坡攀爬 `0.4x–0.6x`、飛行 `1.0x`。
    - **`+50%` 快衝規則與時間軸隔離**：對話觸發加快行進／快馬加鞭且該坐騎於當前星歷 `T` 不在 `1 星歷日（1,440 分鐘）` 冷卻期內時，啟動 `× 1.5` 快衝（一般馬上限 `30` 分鐘、良駒 `40` 分鐘、小型坐騎 `20` 分鐘、徒步 `10–15` 分鐘；未指定時長時**預設跑滿該生物快衝上限**，短程提早抵達亦進入 `1` 天冷卻；超過上限之長程則前段快衝、剩餘降回一般巡航速度）。馬匹拉動 `vehicle` 快衝時受車體安全速限約束（上限為馬速 `75%` 或車體上限）。快衝冷卻以 `[T_start, T_cooldown_end]` 寫入時間軸（`world_entity_states`），確保早期星歷角色不被未來冷卻狀態污染。

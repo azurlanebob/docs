@@ -130,6 +130,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 5. **雙軸魅力系統、情境修正與性格驅動之即時互動（`BOB-44` 定案）**
    - **獨立於性格 6 維度之雙軸魅力（`charm_profile`：`allure` 感官風采 ＋ `presence` 氣場威望，0–100）**：不更動性格 6 維度，將魅力作為外在吸引力與社會氣場的交互調變因子（Modifier）。玩家端嚴守唯讀鐵則，不得手動編輯分數；NPC 亦於 `npcs` / `SpawnedNPCSpec` 具備 `charm_profile`（`base_allure`、`base_presence`）並於側欄嚴格隱藏數值。
      - **感官風采（`allure`）**：由種族天賦基底（外置於 `WorldPack.races`，如精靈、半精靈、星詠混血等具較高天賦加成；非智慧生物 `creature` 為 `0`）＋ 創角外觀風格基底 ＋ 當下衣著顯露度與整潔度（由公開外貌／穿戴狀態評估為 `嚴實／得體／清涼／裸露` 與 `整潔／狼狽血污`）動態合成。
+     - **異性吸引加成（Gender Affinity Bonus）**：角色與 NPC 性別互為二元異性（`男性 ↔ 女性`）時，對當下互動之 `allure` 套用額外異性吸引加成（須於 `NPC`／`SpawnedNPCSpec` 記錄或解析性別）；同性（男對男、女對女）或任一方為中性／未指定時**不套用額外加成**，維持一般性格與情境規則（`presence` 氣場威望亦不受異性加成影響）。
      - **氣場威望（`presence`）**：由肉眼可見之華服、徽記與權勢裝備（`visible_equipment` 與 `inventories` 穿戴狀態）＋ **該名特定 NPC 在 `npc_character_knowledge` 中已知曉且非 `suspected` 的公開頭銜／顯赫經歷** 合成，嚴守 `§2.1` & `§3.1` 資訊隔離（不知情 NPC 僅依衣裝與舉止感受氣場，不提前吃到隱藏地位加成）。
    - **情境修正（Contextual Modifiers）**：衣著顯露與氣場的實際效應必須結合 `SceneSnapshot`（地點屬性、氣候、時辰、安全等級）動態修正——溫暖酒館或社交場合中清涼／裸露顯著放大 `allure` 注目度；暴雪／暴雨／低溫露天場景穿得單薄或裸露會產生寒顫狼狽扣減與寫實反應（甚至觸發高利他 NPC 遞披風／熱飲）；莊嚴神殿、王宮大廳或高警備哨所下過度暴露反而削弱端莊 `presence` 或引來衛兵盤查提醒，而體面華服與徽記則大幅放大 `presence` 說服力。
    - **無好感逐步解鎖門檻・成人描寫開放與性格驅動之肢體接觸**：
@@ -138,7 +139,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
        - **主動搭話與注目（Layer 2 `choreographer`）**：高魅力提高高 `extroversion`／`proactivity` NPC 主動靠過來攀談的權重；低 `extroversion`（內向型）不強行變熱情，改為保持沉默注視或簡短應答並將心動藏於 `internal_thought`。
        - **物品取得與經濟讓步（Layer 3 ＋ Layer 1 守恆）**：高 `allure` 較易打動高 `altruism` 或外向角色請客、打折或贈與小禮物；商人／工匠／衛兵較看重 `presence`（體面與已知地位）。所有物品／金幣交付仍 100% 嚴守 Layer 1 ACID 結算與「曾經存在過」守恆鐵則（`§9.2`），不可再生已送出物品或違禁造物。
        - **成人描寫與即時肢體接觸（Layer 3 雙軌演出）**：允許寫實成人與親密描寫（不作道德說教）。`directness` 高且外向／低戒心 NPC 在高魅力吸引下可能直接大膽調情或發起肢體接觸；`directness < 40`（`surface_persona` 面具型）或內向低 `extroversion` NPC 即使動心，外顯 `action`/`dialogue` 仍維持克制、禮貌或閃躲，把渴望、悸動或戒備算計寫進私密 `internal_thought`；高 `suspicion`（如 `>= 70`）者亦可能懷疑美人計而保持距離。NPC 依自身性格保有拒絕、推開或反抗的真實自主反應。
-     - **嚴格安全隔離**：成人與曖昧互動**僅限 `entity_kind = 'sentient'` 的成年智慧角色**；`creature`（非智慧動物）與未成年角色 100% 隔離，嚴禁觸發擬人化曖昧或成人性描寫；`actor_avatars` / `location_visuals` 生圖維持寫實服飾／清涼衣裝尺度，不產出露骨成人圖片（由文字敘事承載）。
+     - **嚴格安全隔離**：成人與曖昧互動**僅限 `entity_kind = 'sentient'` 的成年智慧角色**；`creature`（非智慧動物）全面跳過成人與曖昧互動（維持純外部感官 `action_only`），未成年角色亦 100% 隔離不觸發成人性描寫；`actor_avatars` / `location_visuals` 生圖維持寫實服飾／清涼衣裝尺度，不產出露骨成人圖片（由文字敘事承載）。
    - **零出戲呈現（不外露公式與數字）**：玩家左側唯讀「身份卡」與「查看詳情」僅顯示 **11 語系零出戲敘事氣質標籤**（反映公開外觀魅力與對外氣度印象），**嚴禁顯示任何數字、加減公式、百分比或 `allure`/`presence` 工程詞彙**；NPC 側欄卡片依然 100% 隱藏其魅力數值與內在動機。
 
 ---
@@ -247,7 +248,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 - **文字推論統一自動備援鏈（含世界 GM 與 NPC 對話）**：
   - 優先順序為：**Groq（#1）➔ OpenRouter（#2）➔ 選配雲端免費 Provider ➔ 本地 Windows 11 Ollama（`qwen3:14b`，末位備援）**。
-  - 額度／Token 耗盡（HTTP `429` / `402`）或 `5xx`/逾時時自動進入冷卻並無縫切換下一節點（非串流 JSON 呼叫可當下重試切換不中斷流程）；100% 保留給遊戲核心引擎，Linear 需求討論與開發仍由 Antigravity 親自處理。
+  - 額度／Token 耗盡（HTTP `429` / `402`）、`5xx`／逾時，或雲端節點針對合規成人劇情回傳安全拒絕語（Refusal）時，自動進入冷卻並無縫切換下一節點（最終落至鏈尾本地 Ollama，非串流 JSON 呼叫可當下重試切換不中斷流程）；100% 保留給遊戲核心引擎，Linear 需求討論與開發仍由 Antigravity 親自處理。
   - 本地 `OllamaProvider` 預設參數 `think: false`（僅複雜 Layer 2 編舞／時間軸因果重算按需開啟 `think: true` 並剝除殘留 `<think>` 標籤）、結構化結算 `temperature: 0`，單次 HTTP 逾時預設 **`120s–150s`**。
 - **產圖引擎與 16GB VRAM 互斥排程**：
   - 本地 Windows 11 ComfyUI（寫實攝影風）作為主要生圖引擎，離線或逾時自動降級回 Cloudflare Workers AI 或預設佔位圖；產出結果一律直傳 Cloudflare R2（不依賴容器本地硬碟）。

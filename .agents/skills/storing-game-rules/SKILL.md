@@ -130,8 +130,8 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
    - **統一寫實攝影風格、直式全身立繪與 R2 星歷時間軸（`actor_avatars`，`BOB-35` 升級整合）**：Storing 中世紀世界全站角色（含**玩家角色 `character`** 與 **既有／動態登場 `npc`**）視覺統一採用 **寫實攝影風（Realistic Medieval Photography，以已調校驗證之 ComfyUI 寫實工作流與分層正負向基底為準）** 之 **直式全身立繪（`VisualPresetFullBody` `768×1344`，9:16 長比例，完整呈現全身服飾、武器、四肢與非人種族特徵）**；所有角色圖片**統一儲存於 Cloudflare R2，並於資料庫與前後端全面整合為單一 `actor_avatars`（`actor_type = 'npc' | 'character'`、`actor_id`）Append-Only（只增不刪）星歷時間軸與單一解析器**（不維護兩套重複人像表或解析邏輯，不落容器本地磁碟；雲端備援生圖亦對齊寫實攝影提示詞基底）。前端採「單圖雙用」：側欄與對話氣泡預設以 `object-fit: cover; object-position: center 14%` 裁切呈現頭像；**遊玩頁展開全身立繪 Lightbox（`object-fit: contain`）一律僅顯示單張符合當前時間點 `<= T` 最新外觀的全身立繪（適用 NPC、玩家自己與同場其他旅人，徹底移除下方歷代選圖列，不顯示過去圖片且絕不劇透未來；資料庫 `actor_avatars` Append-Only 時間軸、對話氣泡依發言當下時間呈現以及冒險回憶錄依章節時間呈現皆完整保留）**。
    - **NPC 外觀描述文字時間軸（`npc_appearance` 依 `<= T` 動態投影，`BOB-48` 定案）**：當 `AvatarChangeDelta` 偵測到 `equipment_changed` 或 `appearance_changed` 時，除依排程重產立繪外，同步產出簡潔客觀之當下可見外觀摘要（`appearance_summary_en` ＋ 11 語系翻譯快取，嚴格排除名字、年齡與隱藏職業），**立即** Append-Only 寫入 `world_entity_states`（`entity_type = 'npc_appearance'`，押上 `effective_star_timestamp = T`）並即刻透過 WS 推播更新側欄卡片文字（0 秒同步、不受生圖排隊、冷卻或配額失敗影響；嚴禁覆寫 `npcs.appearance_summary` 初登場基底）。讀取在場名單、唯讀卡與冒險回憶錄時，統一依 `<= T` 取最新一筆 `npc_appearance` 覆蓋投影顯示，與 `actor_avatars` 圖片時間軸並軌同步。
    - **純外顯生圖、不可變身體基底、可變穿著與即時場景背景分離約束**：生圖 Prompt 僅納入肉眼第一眼可見之公開特徵，嚴禁寫入未公開姓名、真實年齡（自動過濾年齡數字與詞彙）、隱藏職業或秘密背景，並過濾 `camera`/`lens`/`DSLR` 等器材字眼；並嚴格切分三層外顯資料：
-     - **`npcs.appearance_seed_prompt` / `player_characters.appearance_seed_prompt`（不可變先天／永久身體特徵）**：優先讀取結構化性別欄位（`npcs.gender`／`visibility_profile.gender`，非僅依文字關鍵字推斷）鎖定性別，並僅記錄種族、身高體格、膚色、五官輪廓、髮色髮型、瞳色與永久傷疤／胎記／紋身（搭配固定 `visual_seed` 鎖定角色本體）；**嚴禁寫入衣服、鎧甲、斗篷等可變穿著、暫時性裸露／傷勢狀態（如 `naked`、`nude`、`undressed`、`bloody`）、一次性姿勢動作（如 `crouching`、`kneeling`、`sitting`、`crying`）、隨身武器／裝備或場景背景**；於建檔寫入前與組裝生圖 Prompt 前（含舊 NPC 換裝重產）雙向執行 `SanitizeImmutableSeedPrompt` 淨化，初登場之當下穿著／裸露／姿勢由 `initial_attire_en` 承接寫入首筆 `actor_avatars.appearance_delta`，杜絕換裝時新舊詞衝突。
-     - **`actor_avatars.appearance_delta`（當下可變穿著、裝備與即時外顯狀態）**：初登場／創角定案與後續換裝／增減裝備／受傷時，皆將當下的穿著（含未著衣／部落裝扮）、隨身武器與神情忠實寫入 `appearance_delta`（嚴禁 LLM 腦補未提及的鎧甲或服飾），確保角色換裝或卸甲時不與舊穿著衝突。
+     - **`npcs.appearance_seed_prompt` / `player_characters.appearance_seed_prompt`（不可變先天身體基底）**：優先讀取結構化性別欄位（`npcs.gender`／`visibility_profile.gender`，非僅依文字關鍵字推斷）鎖定性別，並僅記錄種族強制特徵（含龍裔尾巴）、體格骨相、膚色色碼、五官輪廓、瞳色與先天胎記／先天種族印記（搭配固定 `visual_seed` 鎖定角色本體）；**嚴禁寫入可變的髮色髮長髮型、鬍鬚、後天傷疤／紋身（見 `§12.5`，改走 `<= T` 可變外觀時間軸）、衣服、鎧甲、斗篷等可變穿著、暫時性裸露／傷勢狀態（如 `naked`、`nude`、`undressed`、`bloody`）、一次性姿勢動作（如 `crouching`、`kneeling`、`sitting`、`crying`）、隨身武器／裝備或場景背景**；於建檔寫入前與組裝生圖 Prompt 前（含舊 NPC 換裝重產）雙向執行 `SanitizeImmutableSeedPrompt` 淨化，初登場之當下髮型／傷疤／紋身／穿著／裸露／姿勢分別由 `<= T` 可變外觀時間軸與 `initial_attire_en` 承接寫入首筆 `actor_avatars.appearance_delta`，杜絕換裝或變髮、留疤時新舊詞衝突。
+     - **`actor_avatars.appearance_delta`（當下可變髮型、後天印記、穿著、裝備與即時外顯狀態）**：初登場／創角定案與後續剪染髮、蓄鬚、留疤、刺青／銘文、換裝／增減裝備／受傷時，皆將當下 `<= T` 生效的髮色髮長髮型、有效傷疤與紋身、穿著（含未著衣／部落裝扮）、隨身武器與神情忠實寫入 `appearance_delta`（嚴禁 LLM 腦補未提及的鎧甲或服飾），確保角色變髮、添疤或換裝時不與舊基底衝突。
      - **即時場景背景（動態注入、不污染主表）**：每次產圖（初登場／創角定案）或外觀異動重產時，皆動態讀取當下 `SceneSnapshot`（地點、天氣、時辰、建築狀態與地點視覺基底）拼入 `background setting: ...`，不另開 DB 欄位也不回寫 `appearance_seed_prompt`，僅連同完整生圖詞留存於 `actor_avatars.visual_prompt` 供除錯追蹤。
    - **觸發時機、玩家人像優先權與防呆（每回合背景檢查＋單 Worker 序列接力）**：
      - **玩家角色（`character`）**：依 `§2.1` 唯讀鎖死鐵則，**不開放玩家手動上傳圖片或手動重繪**，亦不在「進階創角預覽」階段先繪圖以免未定案浪費 VRAM；於確認建立角色（`POST /v1/characters`）後立即允許進場（未完圖前左側顯示沉浸式羊皮紙剪影微光佔位圖），非同步生成第 1 張全身立繪並透過 WS 無縫切換；故事進行中由 Layer 4 `extractor.go` / 經濟結算偵測到明確 `visible_equipment` 異動或持續性 `appearance_notes` 外顯變化時，自動追加新一筆 `actor_avatars` 紀錄並廣播更新。
@@ -397,24 +397,28 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 ---
 
-## 12. 種族體格、基礎能力值、成長期公式與固定外觀細節系統（`BOB-39` 拍板進度）
+## 12. 種族體格、基礎能力值、成長期公式與外觀細節系統（`BOB-39` 拍板進度）
 
-*(演進來源：`BOB-39` 討論拍板，耦合 `BOB-41` 技能體力／精神系統；詳細五官／身形樣式枚舉與曲線係數待最後確認)*
+*(演進來源：`BOB-39` 討論拍板，耦合 `BOB-41` 技能體力／精神系統；待確認清單僅剩最終審閱即可推進實作)*
 
 1. **種族外顯體格與四大基礎能力架構（2 體格 ＋ 4 能力，外置於 `WorldPack.races`）**
-   - **`WorldRace` 擴充範圍與強制特徵**：所有種族（含 7 大可遊玩智慧種族、3 類非智慧生物及合規擴充之 `custom_race`）於 `worlds.races` 定義成年基準「身高範圍（`height_range_cm`）」、「體重範圍（`weight_range_kg`）」、四大基礎能力範圍（`strength` 力量、`constitution` 體質、`agility` 敏捷、`magic` 魔力，採 **`0–100` 量表**，創角/種族初始上限最高 `95`）、**種族強制外觀特徵（`mandatory_visual_traits_en`，如精靈尖耳、獸人犬齒、龍裔細鱗與豎瞳）**以及**允許膚色色碼區間（`skin_tone_range`）**。
+   - **`WorldRace` 擴充範圍與強制特徵**：所有種族（含 7 大可遊玩智慧種族、3 類非智慧生物及合規擴充之 `custom_race`）於 `worlds.races` 定義成年基準「身高範圍（`height_range_cm`）」、「體重範圍（`weight_range_kg`）」、四大基礎能力範圍（`strength` 力量、`constitution` 體質、`agility` 敏捷、`magic` 魔力，採 **`0–100` 量表**，創角/種族初始上限最高 `95`）、**種族強制外觀特徵（`mandatory_visual_traits_en`，如精靈尖耳、獸人犬齒、龍裔細鱗／豎瞳／**龍尾 `dragon tail`**）**以及**允許膚色色碼區間（`skin_tone_range`）**。
+   - **動物壽限與死亡時間（`creature`）**：非智慧生物（`dog` 15 年、`beast` 20 年、`horse` 25 年，含浮動區間）於建檔時比照智慧角色執行 `AssignNPCAgeAndLifespan`，寫入 `natural_lifespan_years`、`birth_star_timestamp`、`expected_death_star_timestamp` 與意外死亡 `death_star_timestamp`，並全程套用成長期與 `<= T` 因果隔離。
    - **定位與 `BOB-41` 連動**：這 4 項僅為「基礎能力值」，作為延伸技能與檢定的底層參數（例如攻擊力由 `strength` ＋ 武器傷害計算；開鎖由 `agility` ＋ 開鎖工具品質計算）；並直接決定 `BOB-41` 的體力上限（主看 `constitution` / `strength`）與精神上限（主看 `magic`）。
-2. **前 20% 壽命成長期與成年定型原則**
-   - **成長期定義**：每個種族**前 `20%` 的自然壽命（`natural_lifespan_years × 0.20`）**為生理成長期。
-   - **公式計算與外觀連動**：自出生起依固定成長公式隨年齡計算當下身高與體重（採角色當前星歷 `T` 減出生星歷推算年齡，天然遵守 `<= T` 因果隔離），直至成年後身高固定不再增長，並同步影響可見外觀敘事與生圖體態提示詞（除非作者／玩家於故事中另有特殊設定覆寫）。
-3. **創角防刷平衡、後天 `±20%` 時間軸（`<= T`）與外部突破上限**
+2. **成長期上限 25 年（前 20% 壽命封頂 25 年）與成年定型原則**
+   - **成長期定義**：每個種族取 **`adult_age = min(25, max(1, round(natural_lifespan_years × 0.20)))`** 為生理成長期（意即前 `20%` 自然壽命且**最長不超過 `25` 年**：如人類 `20` 歲、獸人 `15` 歲、龍裔 `24` 歲、精靈／半精靈／矮人／星詠混血均在 **`25` 歲**定型；狗 `3` 歲、野獸 `4` 歲、馬 `5` 歲）。
+   - **公式計算與外觀連動**：自出生起依固定成長公式隨年齡計算當下身高與體重（採角色當前星歷 `T` 減出生星歷推算年齡，天然遵守 `<= T` 因果隔離），最遲於 `adult_age`（不超過 25 歲）後身高永久固定不再增長，並同步影響可見外觀敘事與生圖體態提示詞（除非作者／玩家於故事中另有特殊設定覆寫）。
+3. **創角防刷平衡、各自基礎值 `±20%` 時間軸（`<= T`）與外部突破上限**
    - **創角平衡護欄**：白名單快速創角依「種族範圍 ＋ `body_type` ＋ 年齡」確定性配點；進階自然語言創角允許傾向調整但由 Layer 1 強制夾擊於種族 `[min, max]` 並套用總和預算上限（Point-Buy Cap）；玩家自創 `custom_race` 須通過全服種族平衡鎖（單項不逾 `95`、能力中位數總和受限且必有短板）。
-   - **後天訓練 `±20%`（獨立儲存＋星歷時間軸 `<= T`）**：基礎能力值不可由玩家手動修改，但可隨故事長期訓練、實戰經驗或重傷衰弱在 **`±20%` 容許幅度內**產生後天增減；該增減必須**獨立儲存**（不覆寫原始基礎值）且**每次異動皆押上星歷時間點**，讀取時嚴格依 `<= T` 因果聚合。
-   - **突破自然上限需靠外部因素**：後天訓練受自然極限上限約束；欲突破自然上限（超過 `100` 或個人自然極限），必須透過**外部因素**（如 Buff 魔法、手上銘刻魔紋／銘文、特殊附魔或神賜等獨立外部加成層）疊加。
+   - **後天訓練 `±20%`（依各自基礎值計算、獨立儲存 ＋ 星歷時間軸 `<= T`）**：基礎能力值不可由玩家手動修改，但可隨故事長期訓練、實戰經驗或重傷衰弱在**該角色各自基礎值的 `±20%` 容許幅度內（`±round(base_value × 0.20)`，體現種族天生天賦上限差異）**產生後天增減；該增減必須**獨立儲存**（不覆寫原始 `base_attributes`）且**每次異動皆押上星歷時間點**，讀取時依 `<= T` 因果聚合並與基礎值相加（仍受自然上限 `100` 夾擊）。
+   - **突破自然上限需靠外部因素**：後天訓練受各自基礎值 `+20%` 與自然極限 `100` 約束；欲突破限制，必須透過**外部因素**（如 Buff 魔法、手上銘刻魔紋／銘文、特殊附魔或神賜等獨立 `external_bonuses` 時間軸層）疊加。
 4. **沉浸呈現（零精確數字・靜態敘事查表）與全面資訊隔離**
    - 玩家個人身份卡**嚴禁顯示**精確身高（cm）、體重（kg）或能力數字，亦不消耗 AI 即時生成；改依數值區間直接透過靜態多語系規則表轉為零出戲敘事描述（如體態形容與能力等級語彙）。
    - 對 NPC 與同場其他玩家角色嚴格維持 100% 隱藏能力值（僅見外觀與體格印象）。
    - 所有 NPC（含初始住民與動態建檔 NPC）全面套用相同種族體格、能力值與種族特徵生圖規範。
-5. **不可修改之結構化臉部／身體外觀細節與膚色色碼鎖定（固定生圖穩定度）**
-   - `npcs` 與 `player_characters` 除既有不可修改之 `appearance_seed_prompt` 與 `visual_seed` 外，新增結構化不可修改外觀細節（涵蓋臉型、眉骨／眉型、眼睛大小與眼型、瞳色、鼻型、唇形、下巴／下顎、耳朵、髮色髮質、體格與胸部大小／胸廓、永久印記等，以及由淺到深的膚色色碼 `skin_tone_hex`），並在每次 ComfyUI／備援生圖時強制注入所屬種族的 `mandatory_visual_traits_en`。
-   - **建檔機制**：NPC 於建立時依種族允許範圍確定性選定並寫死於資料表；玩家建立角色時由 AI（`creation_parser.go`）從玩家敘事與選擇判斷對應特徵（未提及部分依種族合理補齊），定案後一併寫入不可修改欄位，確保跨回合換裝重產時外貌高度穩定不飄移（非智慧 `creature` 與未成年角色維持 `§3.5` 安全隔離，不套用成人性徵）。
+5. **不可變先天外觀細節 vs `<= T` 可變外觀時間軸 ＋ AI 自訂延伸特徵**
+   - **嚴格不可修改（出生先天基底，`appearance_seed_prompt` ＋ 固定結構化欄位）**：`npcs` 與 `player_characters` 除 `visual_seed` 外，鎖定不可修改之先天外觀細節——臉型、眉骨／眉型、眼睛大小與眼型、瞳色、鼻型、唇形、下巴／下顎、耳朵、種族強制特徵（含龍裔尾巴）、基本體格比例（肩寬、胸廓／胸部大小、腰臀比例、四肢手部比例，依成長期公式縮放）、先天胎記／先天種族印記（如眉心星紋），以及由淺到深的膚色色碼 `skin_tone_hex`；每次 ComfyUI／備援生圖皆強制注入所屬種族的 `mandatory_visual_traits_en`。
+   - **可變外觀特徵與後天印記（全面移出不可變基底，改採 `<= T` Append-Only 時間軸）**：
+     - **髮色、髮長、髮型／髮質、鬍鬚**：會隨時間生長、修剪、剃除、染髮或自然變白，獨立記錄於 `<= T` 可變外觀時間軸（創角／初登場時於 `T_start` 寫入初始狀態），更換後僅新增較晚星歷紀錄，不與不可變基底打架。
+     - **後天傷疤（`scars`）與紋身／銘文（`tattoos` / `inscriptions`）**：剛出生並不具備，**一律不寫入不可變身體基底**；必須獨立記錄於 `<= T` 時間軸（押上取得／消除之 `effective_star_timestamp`）。創角已帶有的舊傷疤／紋身押為 `<= T_start`；遊戲中新增或抹除則押為 `T_event`；停留在 `T0 < T_event` 的角色看不到、生圖也不會注入未來的疤痕與紋身。
+   - **標準枚舉 ＋ AI 自訂延伸（未命中清單不硬選）**：建立 NPC 時依種族允許範圍確定性選定並固定；玩家進階創角時由 AI（`creation_parser.go`）優先匹配標準枚舉，若玩家描述超出既有枚舉（如特殊異色瞳紋理、雙色挑染、特殊鱗紋或額外角／尾細節），AI 不必硬選不合適的選項，改為產出精簡英文可視描述詞（`custom_value_en` / `custom_traits_en`），經 Layer 1 `IsOutOfWorldText` 與 `SanitizeVisualPositivePrompt`／`SanitizeImmutableSeedPrompt` 守門後，依「先天不可變 vs `<= T` 後天可變」寫入該角色專屬檔案並持續鎖定生圖（不污染全服共用選單；非智慧 `creature` 與未成年角色維持 `§3.5` 安全隔離，不套用成人性徵）。

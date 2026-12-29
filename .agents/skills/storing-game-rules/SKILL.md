@@ -1,11 +1,11 @@
 ---
 name: storing-game-rules
-description: Canonical worldbuilding, gameplay rules, and design invariants for the Storing medieval fantasy RPG multi-NPC storytelling platform. MANDATORY to read before discussing any Linear feature/issue, writing specifications, or implementing code across laravel-api, go-chat, and vue-web.
+description: Canonical worldbuilding, gameplay rules, and design invariants for the Taleweaving (formerly Storing) medieval fantasy RPG multi-NPC storytelling platform. MANDATORY to read before discussing any Linear feature/issue, writing specifications, or implementing code across laravel-api, go-chat, and vue-web.
 ---
 
-# Storing 世界觀與遊戲核心規則聖經（Canonical Game Rules）
+# Taleweaving 世界觀與遊戲核心規則聖經（Canonical Game Rules）
 
-本文件為 **Storing（中世紀劍與魔法多 NPC 動態敘事聊天室）** 的唯一權威遊戲規則與世界觀規範。
+本文件為 **Taleweaving（中世紀劍與魔法多 NPC 動態敘事聊天室）** 的唯一權威遊戲規則與世界觀規範。
 **所有新需求討論、Linear 規格審查與程式碼實作，皆必須嚴格建立並遵守本文件所訂之規則**；除非與使用者明確討論達成修訂共識，否則**嚴禁靜默違反或覆寫以下規則**。
 
 ---
@@ -15,13 +15,13 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 1. **討論必先讀規則**：每次針對 Linear Issue（開新單、回覆討論、準備開發）或任何遊戲功能展開規劃前，必須先核對本文件。
 2. **衝突必須主動揭露**：若新需求與現有規則衝突（例如新單提議讓玩家手動修改數值或直改身份卡），Agent **不可直接迎合改壞規則**，必須主動指出衝突條款，與使用者討論確認要「維持原規則」還是「正式修訂規則」。
 3. **定案即同步更新**：凡經討論拍板新增或修訂的世界觀／遊戲規則，必須同步更新本文件（`.agents/skills/storing-game-rules/SKILL.md`）與 `AGENTS.md` 摘要，並推送至 `azurlanebob/docs`，讓所有後續對話與自動化代理都能查閱最新規則。
-4. **無狀態多題材引擎原則（`WorldPack` & `world_id`）**：後端核心敘事引擎（`go-chat`）保持無狀態且題材無關，所有世界觀守門詞、曆法、貨幣制度、種族、職業基準表、創角政策與視覺生圖基底一律外置於資料庫 `worlds`（`WorldPack` 設定層，搭配 Redis 熱快取），所有核心資料表皆帶 `world_id`。本文件為中世紀劍與魔法世界 **Storing（`world_medieval`）** 的權威規則包；未來擴充星際戰艦、科幻或現代題材時，僅需新增 `WorldPack` 設定與獨立前端 UI，不修改核心引擎程式碼。
+4. **無狀態多題材引擎原則（`WorldPack` & `world_id`）**：後端核心敘事引擎（`go-chat`）保持無狀態且題材無關，所有世界觀守門詞、曆法、貨幣制度、種族、職業基準表、創角政策與視覺生圖基底一律外置於資料庫 `worlds`（`WorldPack` 設定層，搭配 Redis 熱快取），所有核心資料表皆帶 `world_id`。本文件為中世紀劍與魔法世界 **Taleweaving（`world_medieval`）** 的權威規則包；未來擴充星際戰艦、科幻或現代題材時，僅需新增 `WorldPack` 設定與獨立前端 UI，不修改核心引擎程式碼。
 
 ---
 
 ## 1. 核心理念與世界觀基調
 
-- **產品名稱**：**Storing**（講故事為核心的中世紀劍與魔法多 NPC 角色扮演世界）。
+- **產品名稱**：**Taleweaving**（講故事為核心的中世紀劍與魔法多 NPC 角色扮演世界；原早期專案代號 `Storing`，於 `BOB-52` 定案更名為 `Taleweaving`）。
 - **核心原則**：讓玩家在不脫離劍與魔法大架構下**透過「講故事」自然寫出自己的人生**；不強制單一固定職業，所有身分、技能、裝備、稱號與關係皆隨劇情自然演化。
 - **入口與帳號**：Google 單一登入（GIS）；**一個帳號可以建立並切換多個角色**（「講故事的人可以演很多角色」）。
 
@@ -127,7 +127,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
      - **世界觀與認知隔離護欄**：所有動態建立之 NPC 皆須嚴格遵守當前 `WorldPack` 世界觀與認知隔離鐵則（除上述劇情明確交代原本相識之專屬 NPC 外，一般新登場 NPC 初始僅見玩家公開外觀，不預載未知姓名、年齡或隱藏能力）。
 4. **角色與 NPC 側欄資訊隔離與寫實風格多頭像 Append-Only 星歷時間軸（`actor_avatars` 單一真源）**
    - **側欄與介面資訊隔離**：在場 NPC 卡片與對外介面嚴禁在玩家未得知前提前曝光隱藏職業（`rpg_class`）、6 維度數值、好感度數值、`surface_persona`、`internal_thought`、人生目標（`life_goal`）、內在人設（`persona_prompt`）、NPC 錢包與背包以及未得知之真實姓名／年齡；僅顯示肉眼第一眼可見之外觀摘要（`appearance_summary`）、種族與外顯狀態標記（同行中／尚未搭話／已離去）。已公開或具稱謂之 NPC 優先依後端下發的 `translations[locale]`（查無再 fallback）顯示本地化名稱；未得知姓名的動態 NPC 於側欄僅顯示基於外貌之稱呼（如「角落的銀髮女精靈」）。同場相遇之其他玩家角色亦嚴守相同隔離原則：互相告知姓名前僅顯示公開外觀稱呼與 `<= T` 人像，嚴禁洩漏未公開本名、年齡、隱藏職業、能力或行囊。
-   - **統一寫實攝影風格、直式全身立繪與 R2 星歷時間軸（`actor_avatars`，`BOB-35` 升級整合）**：Storing 中世紀世界全站角色（含**玩家角色 `character`** 與 **既有／動態登場 `npc`**）視覺統一採用 **寫實攝影風（Realistic Medieval Photography，以已調校驗證之 ComfyUI 寫實工作流與分層正負向基底為準）** 之 **直式全身立繪（`VisualPresetFullBody` `768×1344`，9:16 長比例，完整呈現全身服飾、武器、四肢與非人種族特徵）**；所有角色圖片**統一儲存於 Cloudflare R2，並於資料庫與前後端全面整合為單一 `actor_avatars`（`actor_type = 'npc' | 'character'`、`actor_id`）Append-Only（只增不刪）星歷時間軸與單一解析器**（不維護兩套重複人像表或解析邏輯，不落容器本地磁碟；雲端備援生圖亦對齊寫實攝影提示詞基底）。前端採「單圖雙用」：側欄與對話氣泡預設以 `object-fit: cover; object-position: center 14%` 裁切呈現頭像；**遊玩頁展開全身立繪 Lightbox（`object-fit: contain`）一律僅顯示單張符合當前時間點 `<= T` 最新外觀的全身立繪（適用 NPC、玩家自己與同場其他旅人，徹底移除下方歷代選圖列，不顯示過去圖片且絕不劇透未來；資料庫 `actor_avatars` Append-Only 時間軸、對話氣泡依發言當下時間呈現以及冒險回憶錄依章節時間呈現皆完整保留）**。
+   - **統一寫實攝影風格、直式全身立繪與 R2 星歷時間軸（`actor_avatars`，`BOB-35` 升級整合）**：Taleweaving 中世紀世界全站角色（含**玩家角色 `character`** 與 **既有／動態登場 `npc`**）視覺統一採用 **寫實攝影風（Realistic Medieval Photography，以已調校驗證之 ComfyUI 寫實工作流與分層正負向基底為準）** 之 **直式全身立繪（`VisualPresetFullBody` `768×1344`，9:16 長比例，完整呈現全身服飾、武器、四肢與非人種族特徵）**；所有角色圖片**統一儲存於 Cloudflare R2，並於資料庫與前後端全面整合為單一 `actor_avatars`（`actor_type = 'npc' | 'character'`、`actor_id`）Append-Only（只增不刪）星歷時間軸與單一解析器**（不維護兩套重複人像表或解析邏輯，不落容器本地磁碟；雲端備援生圖亦對齊寫實攝影提示詞基底）。前端採「單圖雙用」：側欄與對話氣泡預設以 `object-fit: cover; object-position: center 14%` 裁切呈現頭像；**遊玩頁展開全身立繪 Lightbox（`object-fit: contain`）一律僅顯示單張符合當前時間點 `<= T` 最新外觀的全身立繪（適用 NPC、玩家自己與同場其他旅人，徹底移除下方歷代選圖列，不顯示過去圖片且絕不劇透未來；資料庫 `actor_avatars` Append-Only 時間軸、對話氣泡依發言當下時間呈現以及冒險回憶錄依章節時間呈現皆完整保留）**。
    - **NPC 外觀描述文字時間軸（`npc_appearance` 依 `<= T` 動態投影，`BOB-48` 定案）**：當 `AvatarChangeDelta` 偵測到 `equipment_changed` 或 `appearance_changed` 時，除依排程重產立繪外，同步產出簡潔客觀之當下可見外觀摘要（`appearance_summary_en` ＋ 11 語系翻譯快取，嚴格排除名字、年齡與隱藏職業），**立即** Append-Only 寫入 `world_entity_states`（`entity_type = 'npc_appearance'`，押上 `effective_star_timestamp = T`）並即刻透過 WS 推播更新側欄卡片文字（0 秒同步、不受生圖排隊、冷卻或配額失敗影響；嚴禁覆寫 `npcs.appearance_summary` 初登場基底）。讀取在場名單、唯讀卡與冒險回憶錄時，統一依 `<= T` 取最新一筆 `npc_appearance` 覆蓋投影顯示，與 `actor_avatars` 圖片時間軸並軌同步。
    - **純外顯生圖、不可變身體基底、可變穿著與即時場景背景分離約束**：生圖 Prompt 僅納入肉眼第一眼可見之公開特徵，嚴禁寫入未公開姓名、真實年齡（自動過濾年齡數字與詞彙）、隱藏職業或秘密背景，並過濾 `camera`/`lens`/`DSLR` 等器材字眼；並嚴格切分三層外顯資料：
      - **`npcs.appearance_seed_prompt` / `player_characters.appearance_seed_prompt`（不可變先天身體基底）**：優先讀取結構化性別欄位（`npcs.gender`／`visibility_profile.gender`，非僅依文字關鍵字推斷）鎖定性別，並僅記錄種族強制特徵（含龍裔尾巴）、體格骨相、膚色色碼、五官輪廓、瞳色與先天胎記／先天種族印記（搭配固定 `visual_seed` 鎖定角色本體）；**嚴禁寫入可變的髮色髮長髮型、鬍鬚、後天傷疤／紋身（見 `§12.5`，改走 `<= T` 可變外觀時間軸）、衣服、鎧甲、斗篷等可變穿著、暫時性裸露／傷勢狀態（如 `naked`、`nude`、`undressed`、`bloody`）、一次性姿勢動作（如 `crouching`、`kneeling`、`sitting`、`crying`）、隨身武器／裝備或場景背景**；於建檔寫入前與組裝生圖 Prompt 前（含舊 NPC 換裝重產）雙向執行 `SanitizeImmutableSeedPrompt` 淨化，初登場之當下髮型／傷疤／紋身／穿著／裸露／姿勢分別由 `<= T` 可變外觀時間軸與 `initial_attire_en` 承接寫入首筆 `actor_avatars.appearance_delta`，杜絕換裝或變髮、留疤時新舊詞衝突。
@@ -311,7 +311,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 1. **多幣別帳本（`currencies` / `wallets`）與實體物品（`item_templates` / `inventories`）雙軌切分**
    - **世界貨幣定義（`currencies`）**：綁定 `world_id` 自由定義該世界之 0～N 種流通幣制（`denominations JSON` 定義階級與多語系標籤，支援多王國貨幣、星際信用點；無貨幣世界可完全留空不啟用）。
-   - **Storing 中世紀貨幣與物價錨點**：以「**酒館一餐 = 10 銅幣**」為錨點，採百進位：`1 銅幣 = 1`、`1 銀幣 = 100 銅`、`1 金幣 = 10,000 銅（100 銀）`。
+   - **Taleweaving 中世紀貨幣與物價錨點**：以「**酒館一餐 = 10 銅幣**」為錨點，採百進位：`1 銅幣 = 1`、`1 銀幣 = 100 銅`、`1 金幣 = 10,000 銅（100 銀）`。
    - **通用錢包（`wallets`）與多王國幣制隔離**：採 `id (CHAR(26) ULID)` 為主鍵與複合唯一鍵 `UNIQUE(world_id, owner_type, owner_id, currency_id)` 存最小單位 `BIGINT`（玩家角色與 NPC 共用經濟系統），花費同幣制貨幣時自動進位與找零；跨王國不同 `currency_id` 採獨立餘額列，**預設不跨幣別自動匯兌扣款**（除非劇情於錢莊／商人進行兌換結算）。
    - **起始資金與單一真源（Single Source of Truth）**：世界預設起始零用錢外置於 `WorldPack.starting_character_policy`（中世紀旅人預設 `50` 銅幣，足以應付酒館點餐消費）；白名單創角選中之 `visible_equipment` 同步寫入 `inventories`（壓上 `starting_star_timestamp`），既有人物與預設 NPC 資產亦做冪等種子回填。**`inventories` 為手持與穿戴物品的 Single Source of Truth**，角色唯讀 API 聚合回傳行囊與持有狀態，不與 `visibility_profile` / `identity_card` JSON 產生雙寫不一致。
    - **金塊（`gold_bar`，官方估值 `1,000,000` 銅幣）必為實體道具**：高面額金塊、銀票、寶石與所有武器／道具一律存於 `inventories`，不參與錢包自動找零（避免偏遠小店找零出戲，並天然製造露白搶劫／兌現等劇情鉤子）。

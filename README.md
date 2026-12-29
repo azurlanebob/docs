@@ -6,7 +6,7 @@
 
 ## 系統定位
 
-結合 **AI-Native GitOps 自動化研發流水線** 與 **無狀態多題材多 NPC 動態世界角色扮演聊天室**（`WorldPack` + `world_id` 多租戶架構，預設中世紀奇幻世界 `world_medieval` / Storing）的雲原生微服務架構作品集：
+結合 **AI-Native GitOps 自動化研發流水線** 與 **無狀態多題材多 NPC 動態世界角色扮演聊天室**（`WorldPack` + `world_id` 多租戶架構，預設中世紀奇幻世界 `world_medieval` / Taleweaving）的雲原生微服務架構作品集：
 
 1. **80% 真實微服務分工**：
    - **Laravel + Swoole (Octane)** 負責核心業務中台（會員認證、權限、群組管理、Cloudflare R2 簽名上傳與複雜商業邏輯）。

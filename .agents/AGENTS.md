@@ -111,8 +111,8 @@ This file contains the workspace-scoped rules and system architecture for the pr
 * **Log 格式化：** 所有服務輸出的 Log 必須是結構化的 JSON 格式，以利 New Relic 攝取與分析。
 * **APM 追蹤：** 核心 HTTP Handler 與 Database 查詢，必須整合 New Relic APM Agent 進行 Tracing 埋點。
 
-## 4. Storing 遊戲世界觀與核心規則守則 (Mandatory)
-* **唯一權威規則來源：** 所有與 **Storing** 遊戲功能相關的新需求討論、Linear 規格審查與程式碼實作，**開始前必須先讀取 `.agents/skills/storing-game-rules/SKILL.md`**。
+## 4. Taleweaving 遊戲世界觀與核心規則守則 (Mandatory)
+* **唯一權威規則來源：** 所有與 **Taleweaving** 遊戲功能相關的新需求討論、Linear 規格審查與程式碼實作，**開始前必須先讀取 `.agents/skills/storing-game-rules/SKILL.md`**。
 * **不可違背的核心不變量（除非經明確討論修訂）：**
   1. **無狀態多題材引擎（`WorldPack` & `world_id`）**：核心敘事引擎（`go-chat`）無狀態且題材無關，所有世界觀守門詞、曆法、貨幣、種族、職業基準表、創角政策與生圖基底外置於 `worlds`（`WorldPack` + Redis 快取），方便未來零改碼擴充星際戰艦／科幻／現代世界。
   2. **身份卡定案鎖死、雙軌創角、純故事驅動、只增不刪**：創角提供「白名單快速模式（無名旅人、動態讀取 `WorldPack.races`）」與「可展開進階自然語言描述（含「自創種族」強迫填寫進階內容；未指定或無法辨識種族一律預設人類；合規且非過度個人化之新奇幻種族於確認建立後冪等寫入 `worlds.races`；AI 由 `go-chat` 轉譯＋`laravel-api` Layer 1 守門與 `preview_token` 防繞過；LLM 全斷不做簡化降級；起始戰鬥兵器依凡品上限降級，高價值傳家寶／紀念物保留實體估值不降級；起始金錢不設上限；自取本名記於個人卡但對所有 NPC 100% 隱藏）」，必選起始星歷時間與年齡；定案後公開外觀裝備與過往紀錄嚴格唯讀鎖死，所有異動純由故事驅動並壓星歷時間（禁止將他人 NPC／身體裸露詞抽入 `titles`/`items`，自報姓名不再鏡像寫入 `titles`），矛盾項加 `suspected` 灰階標記；身份卡與 `npc_character_knowledge` 及實體行囊屬解耦設計，針對 `status === 'suspected'` 條目開放玩家自主裁決「保留（轉 `confirmed`，不改動 NPC 記憶）」或「刪除誤判（真實刪卡並精準連帶清理對應誤判 `suspicion`/`is_suspected` 紀錄）」，「身份與經歷」（`names`/`origins`/`titles`/`skills`/`passives`/`items`）現行 `confirmed` 條目亦開放二次確認刪除誤判，而 `visible_equipment` 之 `confirmed` 與全欄位 `historical` 仍嚴格鎖死（`403`）。

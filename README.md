@@ -82,6 +82,7 @@ flowchart TB
 ```text
 .
 ├── .agents/          # AI Agent 全局規則與 Skills (AGENTS.md + skills/)
+├── player-guide/     # Taleweaving 玩家指南（零技術術語白話規則、實戰範例與 NotebookLM 來源）
 ├── adr/              # Architecture Decision Records (架構決策紀錄，含 ADR-0004 WorldPack 多題材解耦)
 ├── specs/            # OpenAPI 3.1 契約規格 (前後端與雙語言唯一真相來源)
 └── benchmarks/       # k6 容器化壓測腳本與 Laravel Swoole vs Go 效能報告

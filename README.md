@@ -1,6 +1,6 @@
 # azurlanebob — AI-Native GitOps & Dual-Engine Microservices Docs
 
-本倉庫為 **azurlanebob** 專案的架構與契約中心（Docs & Specs Hub），集中管理系統架構設計、架構決策紀錄 (ADR)、OpenAPI 3.1 契約、壓測腳本與 AI Agent 開發規範，未來將透過 Cloudflare Pages 部署至 `https://docs.azurlane.uk`。
+本倉庫為 **azurlanebob** 專案的架構與契約中心（Docs & Specs Hub），集中管理系統架構設計、架構決策紀錄 (ADR)、OpenAPI 3.1 契約、壓測腳本、Taleweaving 玩家指南與 AI Agent 開發規範，透過 VitePress 與 Cloudflare Workers & Pages 部署至 `https://docs.azurlane.uk`。
 
 ---
 

@@ -1,4 +1,13 @@
+import { execSync } from 'node:child_process'
 import { withMermaid } from 'vitepress-plugin-mermaid'
+
+let hasGit = false
+try {
+  execSync('git --version', { stdio: 'ignore' })
+  hasGit = true
+} catch {
+  hasGit = false
+}
 
 const techSidebar = [
   {
@@ -31,10 +40,12 @@ export default withMermaid({
     '.github/**',
     'repos/**',
     'node_modules/**',
+    'dist/**',
+    'public/**',
     'README.md',
   ],
   cleanUrls: true,
-  lastUpdated: false,
+  lastUpdated: hasGit,
   sitemap: {
     hostname: 'https://docs.azurlane.uk',
   },

@@ -1,0 +1,17 @@
+{
+  "name": "azurlane-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync:openapi": "node -e \"const fs=require('fs');fs.mkdirSync('public',{recursive:true});fs.copyFileSync('specs/openapi.yaml','public/openapi.yaml');\"",
+    "dev": "npm run sync:openapi && vitepress dev --host 0.0.0.0 --port 5173",
+    "build": "npm run sync:openapi && vitepress build",
+    "preview": "vitepress preview --host 0.0.0.0 --port 4173"
+  },
+  "devDependencies": {
+    "mermaid": "^11.4.1",
+    "vitepress": "^1.6.3",
+    "vitepress-plugin-mermaid": "^2.0.17"
+  }
+}

@@ -14,7 +14,7 @@ description: Canonical worldbuilding, gameplay rules, and design invariants for 
 
 1. **討論必先讀規則**：每次針對 Linear Issue（開新單、回覆討論、準備開發）或任何遊戲功能展開規劃前，必須先核對本文件。
 2. **衝突必須主動揭露**：若新需求與現有規則衝突（例如新單提議讓玩家手動修改數值或直改身份卡），Agent **不可直接迎合改壞規則**，必須主動指出衝突條款，與使用者討論確認要「維持原規則」還是「正式修訂規則」。
-3. **定案即同步更新**：凡經討論拍板新增或修訂的世界觀／遊戲規則，必須同步更新本文件（`.agents/skills/storing-game-rules/SKILL.md`）與 `AGENTS.md` 摘要，並推送至 `azurlanebob/docs`，讓所有後續對話與自動化代理都能查閱最新規則。
+3. **定案即同步更新（含玩家指南）**：凡經討論拍板新增或修訂的世界觀／遊戲規則，必須同步更新本文件（`.agents/skills/storing-game-rules/SKILL.md`）與 `AGENTS.md` 摘要；**若該變更影響一般玩家的遊玩規則、操作方式或互動體驗，亦必須一併同步更新 `player-guide/` 對應章節（維持零技術術語的白話玩家視角並補上實戰範例）**，推送至 `azurlanebob/docs` 後並提醒使用者於 NotebookLM 同步對應章節來源，讓所有自動化代理、官方文件站與玩家 AI 助教皆保持最新一致。
 4. **無狀態多題材引擎原則（`WorldPack` & `world_id`）**：後端核心敘事引擎（`go-chat`）保持無狀態且題材無關，所有世界觀守門詞、曆法、貨幣制度、種族、職業基準表、創角政策與視覺生圖基底一律外置於資料庫 `worlds`（`WorldPack` 設定層，搭配 Redis 熱快取），所有核心資料表皆帶 `world_id`。本文件為中世紀劍與魔法世界 **Taleweaving（`world_medieval`）** 的權威規則包；未來擴充星際戰艦、科幻或現代題材時，僅需新增 `WorldPack` 設定與獨立前端 UI，不修改核心引擎程式碼。
 
 ---

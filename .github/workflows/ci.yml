@@ -1,0 +1,158 @@
+name: Docs CI Build & Cloudflare Deploy
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Build VitePress Site & Verify Static Output
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Validate Wrangler Config
+        run: node -e "JSON.parse(require('fs').readFileSync('wrangler.jsonc', 'utf8'))"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Static Docs Site
+        run: npm run build
+
+      - name: Verify Player Guide, Technical Docs, OpenAPI & Exclusion Guardrails
+        run: |
+          set -euo pipefail
+          test -f .vitepress/dist/index.html
+          test -f .vitepress/dist/404.html
+          test -f .vitepress/dist/sitemap.xml
+          test -f .vitepress/dist/robots.txt
+          test -f .vitepress/dist/openapi.yaml
+          test -f .vitepress/dist/player-guide/index.html
+          test -f .vitepress/dist/specs/index.html
+          test -f .vitepress/dist/benchmarks/index.html
+          for page in \
+            01-getting-started \
+            02-character-creation \
+            03-writing-and-commands \
+            04-npcs-and-interactions \
+            05-world-travel-and-time \
+            06-economy-items-and-fate \
+            07-multiplayer-and-memoir \
+            08-faq-and-examples
+          do
+            test -f ".vitepress/dist/player-guide/${page}.html"
+          done
+          for doc in \
+            0001-system-architecture-and-polyrepo \
+            0002-dual-engine-hotpath-benchmark \
+            0003-multi-npc-ai-scene-engine \
+            0004-stateless-worldpack-multi-tenant
+          do
+            test -f ".vitepress/dist/adr/${doc}.html"
+          done
+          test ! -d .vitepress/dist/.agents
+          test ! -d .vitepress/dist/.github
+          test ! -d .vitepress/dist/repos
+          echo "All static HTML pages and security exclusions verified."
+
+  build:
+    name: Deploy to Cloudflare & SemVer Release
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Static Docs Site
+        run: npm run build
+
+      - name: Deploy to Cloudflare Workers Assets (if token configured)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            npx --yes wrangler@4 deploy
+          else
+            echo "Skipping GitHub Actions Wrangler deploy: CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID not set (handled via Cloudflare native Git Integration + wrangler.jsonc)."
+          fi
+
+      - name: Tag SemVer & Create GitHub Release (main only)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          EXISTING_TAG="$(git tag --points-at HEAD 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n 1 || true)"
+          if [ -n "$EXISTING_TAG" ]; then
+            echo "HEAD already tagged as $EXISTING_TAG"
+            exit 0
+          fi
+
+          LAST_TAG="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)"
+          if [ -z "$LAST_TAG" ]; then
+            NEXT_TAG="v0.1.0"
+          else
+            VER="${LAST_TAG#v}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$VER"
+            COMMITS="$(git log "${LAST_TAG}..HEAD" --format="%s%n%b")"
+
+            if printf '%s\n' "$COMMITS" | grep -Eq '(^BREAKING CHANGE:|^[a-z]+(\([^)]+\))?!:)'; then
+              MAJOR=$((MAJOR + 1))
+              MINOR=0
+              PATCH=0
+            elif printf '%s\n' "$COMMITS" | grep -Eq '^feat(\([^)]+\))?:'; then
+              MINOR=$((MINOR + 1))
+              PATCH=0
+            else
+              PATCH=$((PATCH + 1))
+            fi
+            NEXT_TAG="v${MAJOR}.${MINOR}.${PATCH}"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$NEXT_TAG" -m "Release $NEXT_TAG"
+          git push origin "$NEXT_TAG"
+          if ! gh release view "$NEXT_TAG" >/dev/null 2>&1; then
+            if [ -n "${LAST_TAG:-}" ]; then
+              COMMIT_LIST="$(git log --no-merges --pretty=format:'- %s (%h)' "${LAST_TAG}..HEAD")"
+            else
+              COMMIT_LIST="$(git log --no-merges -n 30 --pretty=format:'- %s (%h)' HEAD)"
+            fi
+            if [ -z "$COMMIT_LIST" ]; then
+              COMMIT_LIST="$(git log -n 5 --pretty=format:'- %s (%h)' HEAD)"
+            fi
+            NOTES="### 📝 本版變更紀錄（Commits）"$'\n'"${COMMIT_LIST}"
+            gh release create "$NEXT_TAG" --title "$NEXT_TAG" --notes "$NOTES" --generate-notes
+          fi
+          echo "Tagged and released $NEXT_TAG"

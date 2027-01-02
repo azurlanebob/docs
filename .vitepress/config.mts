@@ -81,6 +81,8 @@ export default withMermaid({
             { text: '06｜金錢、交易與物品命運', link: '/player-guide/06-economy-items-and-fate' },
             { text: '07｜同場偶遇與冒險回憶錄', link: '/player-guide/07-multiplayer-and-memoir' },
             { text: '08｜常見問題與實戰範例', link: '/player-guide/08-faq-and-examples' },
+            { text: '09｜元素魔法、相剋與技能體系', link: '/player-guide/09-elements-and-skills' },
+            { text: '10｜裝備材質、防禦耐久與魔物', link: '/player-guide/10-equipment-combat-and-crafting' },
           ],
         },
         {

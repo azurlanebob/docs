@@ -14,6 +14,8 @@
 6. [06｜金錢、純文字交易與物品命運](./06-economy-items-and-fate.md) — 銅／銀／金幣與金塊、純文字交易、物品守恆與離手後的真實命運。
 7. [07｜同場偶遇其他旅人與冒險回憶錄](./07-multiplayer-and-memoir.md) — 線上玩家「敲門」會合流程、免同意離開、獨立小說式冒險回憶錄。
 8. [08｜新手常見問題 Q&A 與實戰劇本範例](./08-faq-and-examples.md) — 10 大新手高頻問題與 4 套完整實戰輸入示範。
+9. [09｜元素魔法、屬性相剋與技能體系](./09-elements-and-skills.md) — 七大基礎元素（光≠火）、衍生屬性與死靈、全屬性相剋連鎖、武技熟練度壓制、警戒伏擊與失血／精神不濟失準法則。
+10. [10｜裝備材質、硬核防禦耐久、銘文盧恩與魔物生態](./10-equipment-combat-and-crafting.md) — 錫／銅／鐵／鋼／銀／金／秘銀物價與特性、體型尺寸與力量限制、耐久正比傷害、硬殼鎧甲／震傷／出血／斷肢掉武器、銘文扣精神 vs 盧恩、藥草鍊金與世界魔物五大構造。
 
 ---
 
@@ -21,11 +23,11 @@
 
 > **官方公開 NotebookLM 連結**：<https://notebook.google.com/notebook/727900b8-5efa-4ec7-a016-a0a97619ac06>
 
-本目錄的 8 份指南同時設計為 **NotebookLM 的最佳知識來源結構**（一主題一檔，檢索精準、更新時只需同步單一檔案）：
+本目錄的 10 份指南同時設計為 **NotebookLM 的最佳知識來源結構**（一主題一檔，檢索精準、更新時只需同步單一檔案）：
 
 ### 步驟 1：匯入來源（二擇一）
-* **方式 A（推薦，`docs.azurlane.uk` 上線後）**：在 NotebookLM 建立新 Notebook（例如命名為 `Taleweaving 冒險者指南`），點選 **Add Source → Website**，將本目錄下 8 個章節的 `https://docs.azurlane.uk/player-guide/...` 網址逐一加入（目前亦可直接先匯入 GitHub 對應頁面或本地 `.md` 檔）。
-* **方式 B（本地直接上傳）**：直接將 `player-guide/01-*.md` 到 `08-*.md` 共 8 個檔案拖曳上傳至 NotebookLM。
+* **方式 A（推薦，`docs.azurlane.uk` 上線後）**：在 NotebookLM 建立新 Notebook（例如命名為 `Taleweaving 冒險者指南`），點選 **Add Source → Website**，將本目錄下 10 個章節的 `https://docs.azurlane.uk/player-guide/...` 網址逐一加入（目前亦可直接先匯入 GitHub 對應頁面或本地 `.md` 檔）。
+* **方式 B（本地直接上傳）**：直接將 `player-guide/01-*.md` 到 `10-*.md` 共 10 個檔案拖曳上傳至 NotebookLM。
 
 ### 步驟 2：設定 NotebookLM 對話風格（Configure Chat）
 在 NotebookLM 右側 Chat 面板開啟 **Configure Chat → Custom**，貼上以下指令：
